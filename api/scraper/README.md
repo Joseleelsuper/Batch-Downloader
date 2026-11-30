@@ -59,9 +59,12 @@ vacía para desactivar OpenAI. DeepSeek y Groq mantienen sus variables `SCRAPER_
 sus valores de modelo antiguos: las variables configuradas prevalecen sobre los defaults.
 No se crean claves ni se realizan regeneraciones durante la configuración.
 
-No hay búsquedas web ni consultas adicionales a páginas durante la generación.
-Los modelos utilizan sus conocimientos y el contexto recibido del catálogo o de
-las inspecciones. El prompt evita conjeturas y permite textos breves sin relleno.
+OpenAI puede usar `web_search` de Responses API para confirmar la identidad de la
+aplicación o contrastar datos. Las consultas usan el nombre y el editor públicos.
+Las descripciones se redactan a partir del contexto del catálogo o de las
+inspecciones y de conocimientos fiables, y conservan el formato bilingüe sin URL.
+DeepSeek y Groq generan las descripciones con el contexto recibido. El prompt
+evita conjeturas y permite textos breves sin relleno.
 Si la aplicación no puede identificarse, el proveedor devuelve
 `{"error":"insufficient_evidence"}` y se intenta la siguiente alternativa.
 

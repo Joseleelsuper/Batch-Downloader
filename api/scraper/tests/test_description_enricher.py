@@ -126,10 +126,11 @@ def completion_response(
 
 @pytest.mark.asyncio
 @respx.mock
-async def test_openai_responses_is_first_and_has_no_tools_or_web_requests() -> None:
+async def test_openai_responses_is_first_and_supports_web_search() -> None:
     route = respx.post("https://api.openai.com/v1/responses").mock(return_value=httpx.Response(
         200, json={"status": "completed", "output": [
             {"type": "reasoning", "summary": []},
+            {"type": "web_search_call", "id": "ws_1", "status": "completed"},
             {"type": "message", "content": [{"type": "output_text", "text":
                 '{"long_description_es":"Descripción válida.",'
                 '"long_description_en":"Valid description."}'}]},
@@ -144,10 +145,15 @@ async def test_openai_responses_is_first_and_has_no_tools_or_web_requests() -> N
     payload = json.loads(route.calls[0].request.content)
     assert payload["model"] == "gpt-6-luna"
     assert payload["store"] is False
-    assert "tools" not in payload
+    assert payload["tools"] == [{"type": "web_search", "search_context_size": "low"}]
+    assert "confirmar la identidad" in payload["instructions"]
+    assert "sin acceso web" not in payload["instructions"]
+    assert "no dispones de acceso web" not in payload["input"]
     assert "probable con cautela" not in payload["input"]
     assert "sin mínimo obligatorio" in payload["input"]
     assert "insufficient_evidence" in payload["input"]
+    assert result.description == "Descripción válida."
+    assert result.description_en == "Valid description."
     assert len(respx.calls) == 1
 
 
@@ -198,7 +204,9 @@ async def test_deepseek_is_used_before_groq_without_web_search() -> None:
         _env_file=None, llm_groq_api_key="groq-key", llm_deepseek_api_key="deepseek-key",
     ), rate_limiter=NoopRateLimiter()).generate({"name": "Vendor App", "publisher": "Vendor"})
     assert result.provider == "deepseek"
-    assert json.loads(route.calls[0].request.content)["thinking"] == {"type": "disabled"}
+    payload = json.loads(route.calls[0].request.content)
+    assert payload["thinking"] == {"type": "disabled"}
+    assert "tools" not in payload
     assert len(respx.calls) == 1
 
 
