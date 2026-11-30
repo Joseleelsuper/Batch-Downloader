@@ -21,7 +21,14 @@ Descarga y empaqueta varios instaladores en un solo trabajo.
 
 ## Inicio rápido
 
-Antes del primer arranque, ejecuta desde la raíz del clon el script de tu sistema.
+Clona el repositorio y entra en la carpeta del proyecto.
+
+```sh
+git clone https://github.com/Joseleelsuper/Batch-Downloader.git
+cd Batch-Downloader
+```
+
+Para instalar una [versión publicada](https://github.com/Joseleelsuper/Batch-Downloader/releases), selecciona su etiqueta con `git switch --detach` seguido del nombre de la etiqueta. Después ejecuta el script de tu sistema desde la raíz del clon.
 
 **Windows (PowerShell)**
 
@@ -35,7 +42,7 @@ Antes del primer arranque, ejecuta desde la raíz del clon el script de tu siste
 sh ./init-env.sh
 ```
 
-Los scripts copian cada `.env.example` versionado a un `.env` en la misma carpeta, incluida la raíz. Si el `.env` ya existe, lo conservan. Después, configura tus credenciales locales en el `.env` raíz.
+Los scripts copian cada `.env.example` versionado a un `.env` en la misma carpeta. Al crear el `.env` raíz desde una etiqueta de release, fijan `GHCR_IMAGE_TAG` al SHA de esa versión para que Compose descargue sus imágenes. Si el `.env` ya existe, se conserva. Después, configura tus credenciales locales en el `.env` raíz.
 
 El Compose GHCR obtiene todas sus variables del `.env` raíz y no carga las plantillas por servicio.
 
