@@ -29,7 +29,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers(disabledWithoutDocker = true)
 class AdminAppDeletionMySqlTest {
     @Container
-    private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13");
+    private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13.1");
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-25T12:00:00Z"), ZoneOffset.UTC);
     private static JdbcTemplate jdbc;
     private static TransactionTemplate transactions;

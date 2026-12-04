@@ -17,7 +17,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers(disabledWithoutDocker = true)
 class DownloadOperationalMetricsMySqlTest {
-    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13");
+    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13.1");
     static final Instant NOW = Instant.parse("2026-11-06T10:00:00Z");
     static JdbcTemplate jdbc;
 

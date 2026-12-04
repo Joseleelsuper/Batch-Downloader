@@ -259,7 +259,7 @@ describe('account flows', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'tools' }));
     fireEvent.click(screen.getByRole('button', { name: t('bundleTags.apply') }));
     fireEvent.click(await screen.findByRole('button', { name: 'Añadir Sample App' }));
-    fireEvent.submit(container.querySelector('form')!);
+    fireEvent.click(screen.getByRole('button', { name: t('account.save') }));
 
     await waitFor(() => expect(create).toHaveBeenCalledWith({
       name: 'My bundle', description: '', slug: 'my-bundle', tags: ['tools'],
@@ -333,7 +333,7 @@ describe('account flows', () => {
     });
     const remove = vi.spyOn(accountApi, 'deleteOwnBundle').mockResolvedValue(undefined);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-    const { container } = render(
+    render(
       <MemoryRouter initialEntries={['/dashboard/bundles/bundle-1/edit']}>
         <Routes>
           <Route path="/dashboard/bundles/:id/edit" element={<BundleEditorPage />} />
@@ -348,7 +348,7 @@ describe('account flows', () => {
     fireEvent.change(screen.getByRole('combobox', { name: t('account.bundles.visibility') }), { target: { value: 'public' } });
     expect(screen.getByText(t('account.bundles.publicationNotice'))).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: t('account.bundles.openPublic') })).not.toBeInTheDocument();
-    fireEvent.submit(container.querySelector('form')!);
+    fireEvent.click(screen.getByRole('button', { name: t('account.save') }));
     await waitFor(() => expect(update).toHaveBeenCalledWith(
       'bundle-1',
       expect.objectContaining({ visibility: 'public', expectedVersion: 3, appIds: [] }),

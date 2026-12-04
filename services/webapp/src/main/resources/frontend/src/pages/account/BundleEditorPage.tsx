@@ -2,6 +2,7 @@ import { AsyncContent } from '../../components/AsyncContent';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
 import { DeferredSection } from '../../components/DeferredSection';
 import {
+  ArrowLeft,
   ExternalLink,
   Save,
   Trash2
@@ -82,10 +83,25 @@ export function BundleEditorPage() {
     catch (cause) { setError(apiMessage(t, cause, 'account.bundles.deleteFailed')); setSubmitting(false); }
   }
 
-  return <section className="account-page bundle-editor-page"><header><h2>{editing ? t('account.bundles.edit') : t('account.bundles.create')}</h2></header>
+  return <section className="account-page bundle-editor-page">
+    <header className="bundle-editor-header">
+      <Link className="bundle-back-link" to="/dashboard/bundles">
+        <ArrowLeft size={17} aria-hidden="true" />{t('account.bundles.title')}
+      </Link>
+      <h2>{editing ? t('account.bundles.edit') : t('account.bundles.create')}</h2>
+      <div className="editor-actions">
+        {editing ? <button className="danger-button" type="button" onClick={remove} disabled={!ready || submitting}>
+          <Trash2 size={18} aria-hidden="true" />{t('account.delete')}
+        </button> : null}
+        <button className="primary-button" type="submit" form="account-bundle-form" disabled={!ready || submitting}>
+          <Save size={18} aria-hidden="true" />{t('account.save')}
+        </button>
+      </div>
+    </header>
     <AsyncContent {...resource} hasData={false} onRetry={resource.refresh}
       errorMessage={resource.error ? apiMessage(t, resource.error, 'account.bundles.failed') : undefined}>{null}</AsyncContent>
-    <form className="bundle-account-editor" onSubmit={submit} aria-busy={!ready}>
+    {error ? <p className="error-banner" role="alert">{error}</p> : null}
+    <form id="account-bundle-form" className="bundle-account-editor" onSubmit={submit} aria-busy={!ready}>
       <fieldset className="async-editor-fields" disabled={!ready || submitting}>
       <div className="account-card bundle-fields bundle-editor-fields">
         <label>{t('account.bundles.name')}<input value={name} onChange={(event) => {
@@ -109,11 +125,6 @@ export function BundleEditorPage() {
         </div> : null}
       </div>
       {ready ? <DeferredSection><BundleAppPicker apps={selected} onChange={setSelected} /></DeferredSection> : null}
-      <footer className="bundle-editor-footer">
-        {error ? <p className="error-banner" role="alert">{error}</p> : null}
-        <div className="editor-actions"><button className="primary-button" type="submit" disabled={submitting}><Save size={18} />{t('account.save')}</button>
-          {editing ? <button className="danger-button" type="button" onClick={remove} disabled={submitting}><Trash2 size={18} />{t('account.delete')}</button> : null}</div>
-      </footer>
       </fieldset>
     </form>
   </section>;

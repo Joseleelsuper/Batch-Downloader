@@ -2,7 +2,7 @@ import { AsyncContent } from '../../components/AsyncContent';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
 import { BundleActivity } from '../../components/BundleActivity';
 import { useAuth } from '../../auth/AuthContext';
-import { ChevronDown } from 'lucide-react';
+import { ArrowLeft, Boxes, ChevronDown, Copy, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { fetchBundle } from '../../api/bundles';
@@ -75,26 +75,25 @@ export function BundleDetailPage() {
   }
 
   return (
-    <main className="content-page">
+    <main className="content-page bundle-detail-page">
+      <Link className="bundle-back-link" to="/catalog/bundles">
+        <ArrowLeft size={17} aria-hidden="true" />{t('bundle.catalog.title')}
+      </Link>
       {resource.error ? <AsyncContent {...resource} hasData onRetry={resource.refresh} errorMessage={t('bundle.loadError')}>{null}</AsyncContent> : null}
-      <section className="bundle-detail-header">
-        <div>
+      <header className="bundle-detail-header">
+        <div className="bundle-detail-heading">
+          <span className="bundle-icon"><Boxes size={24} aria-hidden="true" /></span>
           <h1>{bundle.name}</h1>
           <p>{bundle.description || t('bundle.fallbackDescription')}</p>
-          <div className="tag-list">
-            {bundle.tags.map((tag) => (
-              <span className="tag-chip" key={tag}>
-                {tag}
-              </span>
-            ))}
+          <div className="bundle-detail-meta">
+            <span className="bundle-detail-count">{t('bundle.appsCount', { count: bundle.appCount })}</span>
+            {bundle.tags.length ? <div className="tag-list">
+              {bundle.tags.map((tag) => <span className="tag-chip" key={tag}>{tag}</span>)}
+            </div> : null}
           </div>
-        </div>
-        <div className="bundle-detail-actions">
-          <span>{t('bundle.appsCount', { count: bundle.appCount })}</span>
           <BundleActivity key={`${bundle.id}:${account?.id ?? "anonymous"}`} bundle={bundle} />
-          <Link className="secondary-button" to={`/bundles/${encodeURIComponent(bundle.slug)}/customize`}>{t('bundle.draft.customize')}</Link>
-          {account?.role === 'USER' && bundle.visibility !== 'private'
-            ? <Link className="secondary-button" to={`/bundles/${encodeURIComponent(bundle.slug)}/customize?clone=1`}>{t('bundle.draft.clone')}</Link> : null}
+        </div>
+        <div className="bundle-download-panel">
           <BundleDownloadButton
             key={bundle.id}
             bundleId={bundle.id}
@@ -107,9 +106,17 @@ export function BundleDetailPage() {
             onSelectionLockedChange={setSelectionLocked}
             sourceSelections={selectedSources}
           />
+          <Link className="secondary-button" to={`/bundles/${encodeURIComponent(bundle.slug)}/customize`}>
+            <SlidersHorizontal size={17} aria-hidden="true" />{t('bundle.draft.customize')}
+          </Link>
+          {account?.role === 'USER' && bundle.visibility !== 'private'
+            ? <Link className="bundle-clone-link" to={`/bundles/${encodeURIComponent(bundle.slug)}/customize?clone=1`}>
+              <Copy size={17} aria-hidden="true" />{t('bundle.draft.clone')}
+            </Link> : null}
         </div>
-      </section>
-      <div className="bundle-app-list">
+      </header>
+      <section className="bundle-app-list" aria-labelledby="bundle-app-list-title">
+        <h2 id="bundle-app-list-title">{t('bundle.includedApps')}</h2>
         {bundle.apps.map((app) => {
           const expanded = expandedAppId === app.id;
           const detailsId = `bundle-app-details-${app.id}`;
@@ -153,7 +160,7 @@ export function BundleDetailPage() {
             </AppDetailExpander>
           </div>;
         })}
-      </div>
+      </section>
     </main>
   );
 }

@@ -17,7 +17,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /** Ejecuta la combinación real de SO, arquitectura y mínimo de etiquetas en MySQL. */
 @Testcontainers(disabledWithoutDocker = true)
 class CatalogTagMinimumMySqlTest {
-    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13");
+    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13.1");
     static JdbcTemplate jdbc;
 
     @BeforeAll static void schema() {
