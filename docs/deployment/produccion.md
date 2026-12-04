@@ -41,6 +41,10 @@ imágenes y recrear MySQL con copia restaurable previa; editar los Compose no ac
 un contenedor existente. Si se configura un almacén Java personalizado, debe recibir
 también la mitigación y no reutilizar la copia anterior de `cacerts`.
 
+Para verificar el parche, ejecuta `rpm -q mysql-community-server-minimal`
+dentro del contenedor MySQL. Debe mostrar `8.4.13.1-1.el9` con el sufijo de la
+arquitectura. `SELECT VERSION()` sigue mostrando `8.4.13` en esta actualización.
+
 ## Dominios
 
 - `batchdownloader.dev`: web y API.
