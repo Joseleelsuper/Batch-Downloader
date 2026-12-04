@@ -27,7 +27,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers(disabledWithoutDocker = true)
 @Timeout(60)
 class JdbcAuthAttemptBudgetMySqlTest {
-    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13");
+    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13.1");
     private static DriverManagerDataSource source;
     private static JdbcTemplate jdbc;
     private final MutableClock clock = new MutableClock();
