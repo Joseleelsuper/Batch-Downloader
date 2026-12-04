@@ -5,6 +5,7 @@
   "bundle.downloadBundleCount": "Download bundle ({count})",
   "bundle.downloadCount": "Download {count}",
   "bundle.fallbackDescription": "Bundle prepared for batch download.",
+  "bundle.includedApps": "Included applications",
   "bundle.loadError": "The bundle could not be loaded.",
   "bundle.loading": "Loading bundle...",
   "bundle.noAvailablePlatform": "None of the apps in the bundle have an installer available.",
@@ -45,10 +46,9 @@
   "bundle.draft.customize": "Customize selection",
   "bundle.draft.clone": "Clone into my account",
   "bundle.draft.copyName": "Copy of {name}",
-  "bundle.draft.temporary": "Review, add or remove apps. The original bundle is preserved; a private copy is saved only when you request it.",
-  "bundle.draft.empty": "The selection is empty. You can add apps from the catalogue.",
+  "bundle.draft.temporary": "Add, remove or reorder apps for this download. From your account you can save the selection as a private bundle.",
   "bundle.draft.save": "Save as a private bundle",
-  "bundle.draft.back": "Back to the catalogue",
+  "bundle.draft.back": "Back to the bundle",
   "bundle.sort.ascending": "Ascending order",
   "bundle.sort.descending": "Descending order"
 }

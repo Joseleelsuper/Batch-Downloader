@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Save, SlidersHorizontal } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { createOwnBundle } from '../../api/account';
 import { fetchBundle } from '../../api/bundles';
@@ -30,7 +30,7 @@ export function BundleDraftPage() {
   const resource = useAsyncResource(async () => {
     const bundle = await fetchBundle(slug!);
     if (params.has('clone') && bundle.visibility === 'private') throw new Error('bundle_not_public');
-    return { apps: bundle.apps, name: t('bundle.draft.copyName', { name: bundle.name }).slice(0, 160),
+    return { apps: bundle.apps, sourceName: bundle.name, name: t('bundle.draft.copyName', { name: bundle.name }).slice(0, 160),
       description: bundle.description ?? '', tags: bundle.tags, canSave: bundle.visibility !== 'private' };
   }, { scope, enabled: Boolean(slug) });
   const draft = resource.data;
@@ -58,34 +58,33 @@ export function BundleDraftPage() {
   }
 
   return <main className="content-page bundle-draft-page">
-    <header className="bundle-detail-header bundle-draft-header">
-      <div className="bundle-draft-heading">
+    <Link className="bundle-back-link" to={`/bundles/${encodeURIComponent(slug!)}`}>
+      <ArrowLeft size={17} aria-hidden="true" />{draft?.sourceName ?? t('bundle.draft.back')}
+    </Link>
+    <header className="bundle-detail-header">
+      <div className="bundle-detail-heading">
+        <span className="bundle-icon"><SlidersHorizontal size={24} aria-hidden="true" /></span>
         <h1>{t('bundle.draft.customize')}</h1>
         <p>{t('bundle.draft.temporary')}</p>
       </div>
-      {draft ? <div className="bundle-detail-actions bundle-draft-download">
+      {draft ? <div className="bundle-download-panel">
         <BundleDownloadButton key={scope} bundleId="draft" bundleName={name} appCount={apps.length}
           appIds={apps.map((app) => app.id)} operatingSystems={availability.map((item) => item.operatingSystem)}
           platformAvailability={availability} onSelectionLockedChange={setLocked} />
+        {account?.role === 'USER' && draft.canSave ? <form className="bundle-fields bundle-draft-save"
+          onSubmit={(event) => { event.preventDefault(); void save(); }}>
+          <label>{t('account.bundles.name')}<input value={name} maxLength={160} required
+            disabled={saving} onChange={(event) => change(apps, event.target.value)} /></label>
+          <button className="secondary-button" type="submit" disabled={saving || !apps.length}>
+            <Save size={17} aria-hidden="true" />{t('bundle.draft.save')}
+          </button>
+          {error ? <p className="error-banner" role="alert">{error}</p> : null}
+        </form> : null}
       </div> : null}
     </header>
     <AsyncContent {...resource} hasData={Boolean(draft)} onRetry={resource.refresh} errorMessage={t('bundle.loadError')}>{null}</AsyncContent>
-    {draft ? <>
-      {!apps.length ? <p>{t('bundle.draft.empty')}</p> : null}
-      <fieldset className="async-editor-fields" disabled={locked || saving}>
-        <BundleAppPicker apps={apps} onChange={(next) => change(next)} />
-      </fieldset>
-      {error ? <p className="error-banner" role="alert">{error}</p> : null}
-      {account?.role === 'USER' && draft.canSave ? <div className="bundle-draft-actions">
-        <form className="bundle-fields bundle-draft-save" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-          <label>{t('account.bundles.name')}<input value={name} maxLength={160} required
-            disabled={saving} onChange={(event) => change(apps, event.target.value)} /></label>
-          <button className="secondary-button" type="submit" disabled={saving || !apps.length}>{t('bundle.draft.save')}</button>
-        </form>
-      </div> : null}
-    </> : null}
-    <p className="bundle-draft-back"><Link className="secondary-button" to={`/bundles/${encodeURIComponent(slug!)}`}>
-      <ArrowLeft size={18} aria-hidden="true" />{t('bundle.draft.back')}
-    </Link></p>
+    {draft ? <fieldset className="async-editor-fields" disabled={locked || saving}>
+      <BundleAppPicker apps={apps} onChange={(next) => change(next)} />
+    </fieldset> : null}
   </main>;
 }

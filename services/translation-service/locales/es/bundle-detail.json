@@ -5,6 +5,7 @@
   "bundle.downloadBundleCount": "Descargar bundle ({count})",
   "bundle.downloadCount": "Descargar {count}",
   "bundle.fallbackDescription": "Bundle preparado para descarga en lote.",
+  "bundle.includedApps": "Aplicaciones incluidas",
   "bundle.loadError": "No se pudo cargar el bundle.",
   "bundle.loading": "Cargando bundle...",
   "bundle.noAvailablePlatform": "Ninguna aplicación del bundle tiene un instalador disponible.",
@@ -45,10 +46,9 @@
   "bundle.draft.customize": "Personalizar selección",
   "bundle.draft.clone": "Clonar en mi cuenta",
   "bundle.draft.copyName": "Copia de {name}",
-  "bundle.draft.temporary": "Revisa, añade o quita aplicaciones. El bundle original se conserva; solo se guarda una copia privada si lo solicitas.",
-  "bundle.draft.empty": "La selección está vacía. Puedes añadir aplicaciones del catálogo.",
+  "bundle.draft.temporary": "Añade, quita u ordena aplicaciones para esta descarga. Desde tu cuenta puedes guardar la selección como bundle privado.",
   "bundle.draft.save": "Guardar como bundle privado",
-  "bundle.draft.back": "Volver al catálogo",
+  "bundle.draft.back": "Volver al bundle",
   "bundle.sort.ascending": "Orden ascendente",
   "bundle.sort.descending": "Orden descendente"
 }

@@ -210,71 +210,30 @@
   margin: 0;
 }
 
-@media (min-width: 1280px) and (min-height: 740px) {
-  .bundle-editor-page {
-    width: min(1560px, 100%);
-    height: calc(100dvh - 68px);
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 20px;
-  }
+.account-page > .bundle-editor-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 20px;
+}
 
-  .bundle-account-editor {
-    grid-template-columns: minmax(260px, 300px) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-    gap: 16px;
-    min-height: 0;
-  }
+.bundle-editor-header .bundle-back-link { grid-column: 1 / -1; margin: 0; justify-self: start; }
+.bundle-editor-header .editor-actions { justify-content: flex-end; }
 
-  .bundle-account-editor .bundle-editor-fields {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-    min-height: 0;
-    overflow-y: auto;
-  }
+.bundle-account-editor > .async-editor-fields {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 
-  .bundle-account-editor .bundle-fields textarea {
-    max-height: 180px;
-  }
+.bundle-editor-page > .error-banner { margin: 0; }
 
-  .bundle-account-editor .bundle-app-picker {
-    min-height: 0;
-    align-items: stretch;
-    gap: 16px;
-  }
-
-  .bundle-account-editor .bundle-picker-panel {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    padding: 20px;
-  }
-
-  .bundle-account-editor .bundle-picker-panel > :not(.bundle-picker-results, .bundle-picker-list) {
-    flex-shrink: 0;
-  }
-
-  .bundle-account-editor .bundle-picker-results {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-  }
-
-  .bundle-account-editor .bundle-picker-list {
-    align-content: start;
-    max-height: none;
-  }
-
-  .bundle-account-editor .bundle-picker-results .bundle-picker-list {
-    overflow: visible;
-  }
-
-  .bundle-account-editor .bundle-picker-selected-list {
-    flex: 1;
-    min-height: 0;
-    scrollbar-gutter: stable;
-  }
-
+@media (max-width: 600px) {
+  .account-page > .bundle-editor-header { grid-template-columns: minmax(0, 1fr); }
+  .bundle-editor-header .editor-actions { justify-content: flex-start; }
 }
 
 .profile-danger-zone {
