@@ -34,7 +34,7 @@ wait_for_mysql() {
   local attempt
   for attempt in {1..60}; do
     if docker exec "${MYSQL_CONTAINER}" \
-      mysql -uroot -prestore-only --execute='SELECT 1' >/dev/null 2>&1; then
+      mysql --protocol=TCP -h 127.0.0.1 -uroot -prestore-only --execute='SELECT 1' >/dev/null 2>&1; then
       return
     fi
     sleep 2
