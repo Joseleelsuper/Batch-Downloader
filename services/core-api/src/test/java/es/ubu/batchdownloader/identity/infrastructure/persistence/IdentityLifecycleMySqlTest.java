@@ -68,7 +68,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class IdentityLifecycleMySqlTest {
     private static final Instant NOW = Instant.parse("2026-11-27T12:00:00Z");
 
-    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13");
+    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13.1");
     @Autowired IdentityService identities;
     @Autowired UserAccountStore users;
     @Autowired JdbcTemplate jdbc;

@@ -30,7 +30,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /** Valida persistencia, aislamiento por cuenta y duplicados concurrentes con el esquema real. */
 @Testcontainers(disabledWithoutDocker = true)
 class SoftwareRequestMySqlTest {
-    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13");
+    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13.1");
     static final UUID OWNER = UUID.randomUUID(), OTHER = UUID.randomUUID(), ADMIN = UUID.randomUUID();
     static JdbcTemplate jdbc;
     static SoftwareRequestRepository requests;

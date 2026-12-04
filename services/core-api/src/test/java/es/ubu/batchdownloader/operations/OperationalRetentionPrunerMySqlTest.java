@@ -20,7 +20,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers(disabledWithoutDocker = true)
 class OperationalRetentionPrunerMySqlTest {
     @Container
-    private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13");
+    private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13.1");
 
     @Test
     void deletesOnlyExpiredAuxiliaryDataAndCascadesExpiredSessionAttributes() {

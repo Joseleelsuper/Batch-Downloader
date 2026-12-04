@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 readonly BACKUP_ROOT="${BATCH_BACKUP_ROOT:-/var/backups/batch-downloader}"
-readonly MYSQL_IMAGE="${MYSQL_RESTORE_IMAGE:-mysql:8.4.13}"
+readonly MYSQL_IMAGE="${MYSQL_RESTORE_IMAGE:-mysql:8.4.13.1}"
 readonly POSTGRES_IMAGE="${POSTGRES_RESTORE_IMAGE:-pgvector/pgvector:pg16}"
 readonly MYSQL_CONTAINER="batch-downloader-restore-mysql-$$"
 readonly POSTGRES_CONTAINER="batch-downloader-restore-postgres-$$"
@@ -34,7 +34,7 @@ wait_for_mysql() {
   local attempt
   for attempt in {1..60}; do
     if docker exec "${MYSQL_CONTAINER}" \
-      mysql -uroot -prestore-only --execute='SELECT 1' >/dev/null 2>&1; then
+      mysql --protocol=TCP -h 127.0.0.1 -uroot -prestore-only --execute='SELECT 1' >/dev/null 2>&1; then
       return
     fi
     sleep 2

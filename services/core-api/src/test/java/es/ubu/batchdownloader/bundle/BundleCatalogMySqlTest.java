@@ -28,7 +28,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /** Comprueba votos, consultas y señal semántica con el motor MySQL real. */
 @Testcontainers(disabledWithoutDocker = true)
 class BundleCatalogMySqlTest {
-    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13")
+    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13.1")
             .withCommand("--log-bin-trust-function-creators=1");
     static JdbcTemplate jdbc;
     static TransactionTemplate tx;
