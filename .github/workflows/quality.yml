@@ -103,7 +103,7 @@ jobs:
               *) ;;
             esac
             case "${file}" in
-              .github/workflows/quality.yml|docker-compose.yml|docker-compose.ghcr.yml|docker-compose.scale.yml|api/scraper/docker-compose.yml|services/*/docker-compose.yml|.env.example|api/scraper/.env*.example|services/*/.env*.example|docker/*|scripts/compose_health.py|scripts/sync-service-env-files.ps1|scripts/tests/*|scripts/deployment/*|services/*/src/main/resources/application.properties)
+              .github/workflows/quality.yml|docker-compose.yml|docker-compose.ghcr.yml|docker-compose.scale.yml|api/scraper/docker-compose.yml|services/*/docker-compose.yml|.env.example|api/scraper/.env*.example|services/*/.env*.example|docker/*|scripts/compose_health.py|scripts/init-env.ps1|scripts/init-env.sh|scripts/tests/*|scripts/deployment/*|services/*/src/main/resources/application.properties)
                 compose=true
                 ;;
               *) ;;

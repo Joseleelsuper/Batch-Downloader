@@ -1,7 +1,7 @@
 #!/bin/sh
 set -euC
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 templates=$(git ls-files -- ':(glob)**/.env.example')
 commit=$(git rev-parse HEAD)
 release_tags=$(git tag --points-at "$commit" --list 'v*.*.*')

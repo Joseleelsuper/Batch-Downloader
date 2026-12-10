@@ -31,9 +31,32 @@ git clone https://github.com/Joseleelsuper/Batch-Downloader.git
 cd Batch-Downloader
 ```
 
+Ejecuta el inicializador de tu sistema para crear los `.env` que falten a partir de las plantillas.
+
+**Windows (PowerShell)**
+
 ```powershell
-docker compose up --build --force-recreate
+.\scripts\init-env.ps1
 ```
+
+**Linux y macOS**
+
+```sh
+sh ./scripts/init-env.sh
+```
+
+El `.env` raíz se crea con los valores de desarrollo de `.env.example`. Usa
+secretos propios en producción. Las claves de OpenAI, Groq, DeepSeek y Resend
+pueden quedar vacías si no se usan esas integraciones.
+
+Arranca el entorno local con Docker Compose.
+
+```sh
+docker compose up --build
+```
+
+> [!Note]
+> Sin el modelo semántico, el servicio de búsqueda semántica no funciona, valgala redundancia.
 
 ### Un servicio, BBDD o API
 
@@ -99,8 +122,6 @@ Permisos:
 - **Operativo** no tiene autenticación de aplicación y debe restringirse por red. Todas las operaciones `POST`, `PUT`, `PATCH` y `DELETE` realizadas desde el navegador requieren además el token obtenido en `GET /api/v1/auth/csrf`; los endpoints internos no usan CSRF.
 
 El contrato público versionado está en [`shared/contracts/openapi/batch-downloader-api.yaml`](shared/contracts/openapi/batch-downloader-api.yaml).
-
-El catálogo de aplicaciones admite `architecture`, etiquetas repetidas `tag` y `minimumTags` para exigir un mínimo de etiquetas distintas; omitir el mínimo exige todas. El catálogo de bundles admite `direction=asc|desc`, con desempates estables y un índice alfabético coherente con el sentido elegido. Véase el [alcance y la validación de la entrega de enero](docs/tfg/alcance-enero-2027.md) para la selección temporal y la clonación.
 
 El contrato para herramientas de IA está versionado en [`shared/contracts/openapi/batch-downloader-ai-api.json`](shared/contracts/openapi/batch-downloader-ai-api.json) y se sirve en `/openapi.json`. Incluye exclusivamente siete consultas `GET` sin sesión: búsqueda, filtros, estadísticas y detalle de aplicaciones; listado, filtros y detalle de bundles públicos u oficiales. No incluye autenticación, cookies, CSRF, descargas ni operaciones de usuario, administración o servicios internos.
 
@@ -311,7 +332,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 <details>
 <summary><strong>Semantic Service</strong> — <code>services/semantic-service/.env.example</code></summary>
 
-La búsqueda semántica utiliza los vectores vigentes aunque la cobertura sea parcial, sin mezclar coincidencias literales. El indexador sondea el final del scraper cada 300 segundos por defecto y lo procesa también fuera de la ventana nocturna (01:00–07:00, Europe/Madrid); conserva además los barridos de esa ventana para otros cambios. El checkpoint solo avanza cuando termina de indexar o el catálogo está vacío, por lo que reinicios y fallos se reintentan. La migración `0010_scraper_index_checkpoint.sql` se aplica automáticamente al arrancar el servicio semántico, registrando su versión y checksum.
+La búsqueda semántica utiliza los vectores vigentes aunque la cobertura sea parcial, sin mezclar coincidencias literales. El indexador sondea el final del scraper cada 300 segundos por defecto y lo procesa también fuera de la ventana nocturna (01:00–07:00, Europe/Madrid); conserva además los barridos de esa ventana para otros cambios. El checkpoint solo avanza cuando termina de indexar o el catálogo está vacío, por lo que los reinicios y fallos se reintentan.
 
 | Variables | Uso |
 | --- | --- |

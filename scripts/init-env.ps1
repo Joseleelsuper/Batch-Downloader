@@ -1,17 +1,18 @@
 $ErrorActionPreference = 'Stop'
 
-$templates = git -C $PSScriptRoot ls-files -- ':(glob)**/.env.example'
+$repositoryRoot = Split-Path -Parent $PSScriptRoot
+$templates = git -C $repositoryRoot ls-files -- ':(glob)**/.env.example'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$commit = git -C $PSScriptRoot rev-parse HEAD
+$commit = git -C $repositoryRoot rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$releaseTags = git -C $PSScriptRoot tag --points-at $commit --list 'v*.*.*'
+$releaseTags = git -C $repositoryRoot tag --points-at $commit --list 'v*.*.*'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 foreach ($template in $templates) {
-    $source = Join-Path $PSScriptRoot $template
+    $source = Join-Path $repositoryRoot $template
     $envPath = $template -replace '\.example$', ''
-    $target = Join-Path $PSScriptRoot $envPath
+    $target = Join-Path $repositoryRoot $envPath
     if (Test-Path -LiteralPath $target) { continue }
 
     if ($envPath -ceq '.env' -and $releaseTags) {
