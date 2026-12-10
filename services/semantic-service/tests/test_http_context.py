@@ -10,9 +10,11 @@ from app.database import Database
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("has_active_model", [True, False])
+@pytest.mark.parametrize(
+    ("has_active_model", "model_present"), [(True, True), (True, False), (False, False)],
+)
 async def test_startup_migrates_before_serving(
-    monkeypatch: pytest.MonkeyPatch, has_active_model: bool,
+    monkeypatch: pytest.MonkeyPatch, has_active_model: bool, model_present: bool,
 ) -> None:
     database = Mock(spec=Database)
     runtime = Mock()
@@ -25,10 +27,13 @@ async def test_startup_migrates_before_serving(
     monkeypatch.setattr(
         http_context, "runtime_for", lambda active: runtime if active is model else None,
     )
+    monkeypatch.setattr(
+        http_context, "model_directory_ready", lambda *_args, **_kwargs: model_present,
+    )
 
     async with http_context.lifespan(FastAPI()):
         assert database.mock_calls == [call.open(), call.migrate(), call.verify_schema()]
-        if has_active_model:
+        if has_active_model and model_present:
             runtime.warmup.assert_called_once_with()
         else:
             runtime.warmup.assert_not_called()

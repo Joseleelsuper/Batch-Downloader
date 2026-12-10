@@ -1,11 +1,54 @@
 """Comprueba decisiones de horario, reintento y consumo de finales del Scraper."""
+import json
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import httpx
 import pytest
 
+from app import indexer as worker
 from app.config import Settings
 from app.indexer import SemanticIndexer
+
+
+@pytest.mark.parametrize("install_model", [False, True])
+def test_indexer_waits_for_model_before_starting_any_index(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, install_model: bool,
+) -> None:
+    model_dir = tmp_path / "current"
+    indexer = SemanticIndexer(Settings(model_dir=str(model_dir)))
+    heartbeat = Mock()
+    synchronize_bundles = Mock()
+    run_scheduled = Mock()
+    monkeypatch.setattr(indexer, "open", lambda: None)
+    monkeypatch.setattr(indexer, "close", lambda: None)
+    monkeypatch.setattr(indexer, "run_scheduled", run_scheduled)
+    monkeypatch.setattr(worker, "SemanticIndexer", lambda: indexer)
+    monkeypatch.setattr(worker, "WorkerHeartbeat", lambda *_args, **_kwargs: heartbeat)
+    monkeypatch.setattr(worker, "synchronize_bundles", synchronize_bundles)
+    monkeypatch.setattr("sys.argv", ["semantic-indexer", "--loop"])
+
+    def end_loop(_seconds: float) -> None:
+        if install_model and not model_dir.exists():
+            synchronize_bundles.assert_not_called()
+            run_scheduled.assert_not_called()
+            model_dir.mkdir()
+            (model_dir / "batch-model.json").write_text(json.dumps({
+                "modelVersion": "local-model-v1", "dimensions": 2,
+                "queryPrefix": "query: ", "passagePrefix": "passage: ",
+                "minimumSimilarity": 0.5,
+            }), encoding="utf-8")
+            (model_dir / "model.safetensors").touch()
+            return
+        raise InterruptedError("test_cycle_complete")
+
+    monkeypatch.setattr(worker.time, "sleep", end_loop)
+    with pytest.raises(InterruptedError, match="test_cycle_complete"):
+        worker.main()
+
+    assert synchronize_bundles.call_count == int(install_model)
+    assert run_scheduled.call_count == int(install_model)
+    assert heartbeat.success.call_count == 1 + int(install_model)
 
 
 @pytest.mark.parametrize(

@@ -17,7 +17,7 @@ from app.config import Settings, get_settings
 from app.database import Database
 from app.embeddings import EmbeddingRuntime
 from app.heartbeat import WorkerHeartbeat
-from app.model_validation import validate_model_directory
+from app.model_validation import model_directory_ready, validate_model_directory
 from app.store import SemanticStore
 
 logger = logging.getLogger("semantic-indexer")
@@ -209,8 +209,16 @@ def main() -> None:
         interval_seconds=indexer.settings.worker_heartbeat_interval_seconds,
     )
     heartbeat.start()
+    interval = max(5.0, indexer.settings.index_interval_seconds)
     try:
         while True:
+            if arguments.loop and not model_directory_ready(
+                Path(indexer.settings.model_dir),
+                manifest_name=indexer.settings.model_manifest_name,
+            ):
+                heartbeat.success()
+                time.sleep(interval)
+                continue
             try:
                 bundle_report = synchronize_bundles(indexer)
                 if bundle_report is not None:
@@ -237,7 +245,7 @@ def main() -> None:
                     raise
             if not arguments.loop:
                 break
-            time.sleep(max(5.0, indexer.settings.index_interval_seconds))
+            time.sleep(interval)
     finally:
         heartbeat.close()
         indexer.close()

@@ -117,3 +117,19 @@ async def test_health_readiness_requires_writable_model_cache(
 
     assert response.status_code == 503
     assert json.loads(response.body)["modelReady"] is False
+
+
+@pytest.mark.asyncio
+async def test_optional_model_does_not_prevent_api_readiness(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(main, "settings", SimpleNamespace(
+        model_optional=True, model_dir="/models/current", model_manifest_name="batch-model.json",
+    ))
+    monkeypatch.setattr(main.database, "healthy", lambda: True)
+    monkeypatch.setattr(main, "model_directory_ready", lambda *_args, **_kwargs: False)
+
+    response = await main.health_ready()
+    assert response.status_code == 200
+    assert json.loads(response.body)["modelReady"] is False
+    assert (await main.health_ready(require_model=True)).status_code == 503

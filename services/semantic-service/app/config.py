@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     model_dir: str = "/models/current"
     model_runtime_cache_dir: str = "/models/runtime-cache"
     model_manifest_name: str = "batch-model.json"
+    model_optional: bool = False
     device: str = "cpu"
 
     candidate_limit: int = Field(default=20000, ge=1)

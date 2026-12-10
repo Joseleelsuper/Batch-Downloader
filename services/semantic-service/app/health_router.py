@@ -93,7 +93,7 @@ async def health_live() -> dict[str, str]:
 
 
 @router.get("/semantic/health/ready")
-async def health_ready() -> JSONResponse:
+async def health_ready(require_model: bool = False) -> JSONResponse:
     database_ready, model_ready = await asyncio.gather(
         asyncio.to_thread(database.healthy),
         asyncio.to_thread(
@@ -102,11 +102,11 @@ async def health_ready() -> JSONResponse:
             manifest_name=settings.model_manifest_name,
         ),
     )
-    ready = database_ready and model_ready
+    ready = database_ready and (model_ready or (settings.model_optional and not require_model))
     return JSONResponse(
         status_code=200 if ready else 503,
         content={
-            "status": "ok" if ready else "degraded",
+            "status": "ok" if database_ready and model_ready else "degraded",
             "service": "semantic-service",
             "database": database_ready,
             "modelReady": model_ready,

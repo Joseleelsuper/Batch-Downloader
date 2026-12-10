@@ -12,7 +12,7 @@ from app.database import Database
 from app.embeddings import EmbeddingRuntime
 from app.heartbeat import WorkerHeartbeatStore
 from app.http_policies import InternalServiceTokenGuard, SearchCapacityGuard
-from app.model_validation import ModelDescriptor, load_model_manifest
+from app.model_validation import ModelDescriptor, load_model_manifest, model_directory_ready
 from app.store import SemanticStore
 
 settings = get_settings()
@@ -38,7 +38,11 @@ async def lifespan(_app: FastAPI):
         await asyncio.to_thread(database.migrate)
         await asyncio.to_thread(database.verify_schema)
         active = await asyncio.to_thread(store.active_model)
-        if active is not None:
+        if active is not None and await asyncio.to_thread(
+            model_directory_ready,
+            Path(settings.model_dir),
+            manifest_name=settings.model_manifest_name,
+        ):
             await asyncio.to_thread(runtime_for(active[0]).warmup)
         yield
     finally:
@@ -63,6 +67,10 @@ def runtime_for(model) -> EmbeddingRuntime:
         if runtime.registered.model_version != model.model_version:
             raise RuntimeError("semantic_model_restart_required")
         return runtime
+    if not model_directory_ready(
+        Path(settings.model_dir), manifest_name=settings.model_manifest_name,
+    ):
+        raise RuntimeError("semantic_model_unavailable")
     runtime = EmbeddingRuntime(
         model,
         model_dir=settings.model_dir,
