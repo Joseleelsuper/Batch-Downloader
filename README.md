@@ -8,6 +8,9 @@
 
 Descarga y empaqueta varios instaladores en un solo trabajo.
 
+> [!Important]
+> Se utiliza Java 25 LTS (Temurin 25.0.5.1+2) para aplicar el [CSPU de noviembre de 2026](https://www.oracle.com/security-alerts/cspunov2026.html) y la [mitigación de eMudhra](https://ops.java/emudhra), ampliada el 24/10/2026 para [CVE-2026-114820](https://www.oracle.com/security-alerts/alert-cve-2026-114820.html)
+
 ## Índice
 
 - [Inicio rápido](#inicio-rápido)
@@ -27,28 +30,6 @@ Clona el repositorio y entra en la carpeta del proyecto.
 git clone https://github.com/Joseleelsuper/Batch-Downloader.git
 cd Batch-Downloader
 ```
-
-Para instalar una [versión publicada](https://github.com/Joseleelsuper/Batch-Downloader/releases), selecciona su etiqueta con `git switch --detach` seguido del nombre de la etiqueta. Después ejecuta el script de tu sistema desde la raíz del clon.
-
-**Windows (PowerShell)**
-
-```powershell
-.\init-env.ps1
-```
-
-**Linux y macOS**
-
-```sh
-sh ./init-env.sh
-```
-
-Los scripts copian cada `.env.example` versionado a un `.env` en la misma carpeta. Al crear el `.env` raíz desde una etiqueta de release, fijan `GHCR_IMAGE_TAG` al SHA de esa versión para que Compose descargue sus imágenes. Si el `.env` ya existe, se conserva. Después, configura tus credenciales locales en el `.env` raíz.
-
-El Compose GHCR obtiene todas sus variables del `.env` raíz y no carga las plantillas por servicio.
-
-### Stack completo
-
-El scraper, Core y el servicio semántico aplican sus migraciones al arrancar. El servicio semántico aplica las versiones pendientes de PostgreSQL antes de aceptar peticiones; verifica los checksums sin repetir versiones y serializa los arranques simultáneos mediante un bloqueo de base de datos. Si una migración falla, el arranque se detiene y el indexador espera.
 
 ```powershell
 docker compose up --build --force-recreate
@@ -72,13 +53,8 @@ Sustituye `core-api` por cualquier nombre devuelto por `docker compose config --
 
 ## Tests
 
-La [política de conservación](docs/privacy-retention.md) describe la limpieza de datos,
-el historial de cuenta y la caducidad de copias, con los pasos para aplicar y verificar la configuración.
-
-Los comandos asumen que las dependencias Python y Node ya están instaladas. Maven se ejecuta en Docker para no exigir una instalación local.
-
-> [!Important]
-> Se utiliza Java 25 LTS (Temurin 25.0.5.1+2) para aplicar el [CSPU de noviembre de 2026](https://www.oracle.com/security-alerts/cspunov2026.html) y la [mitigación de eMudhra](https://ops.java/emudhra), ampliada el 24/10/2026 para [CVE-2026-114820](https://www.oracle.com/security-alerts/alert-cve-2026-114820.html): se retiran las raíces emSign G1, G2, G3 y AAA Certificate Services.
+> [!Note]
+> Los comandos asumen que las dependencias Python y Node ya están instaladas. Maven se ejecuta en Docker para no exigir una instalación local.
 
 ### Todos los tests
 
