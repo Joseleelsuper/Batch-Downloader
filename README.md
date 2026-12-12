@@ -56,7 +56,7 @@ docker compose up --build
 ```
 
 > [!Note]
-> Sin el modelo semántico, el servicio de búsqueda semántica no funciona, valgala redundancia.
+> Sin el modelo semántico, el servicio de búsqueda semántica no funciona, valga la redundancia.
 
 ### Un servicio, BBDD o API
 
