@@ -43,6 +43,19 @@ describe('page metadata', () => {
     expect(document.querySelector('link[rel="canonical"]')).toHaveAttribute('href', 'https://batchdownloader.dev/privacy');
   });
 
+  it('keeps reciprocal language links only on translated catalog entries', async () => {
+    const alternates = { es: metadata.canonicalUrl, en: metadata.canonicalUrl + '?lang=en' };
+    vi.mocked(apiFetch).mockResolvedValueOnce(response({
+      ...metadata, canonicalUrl: alternates.en, alternates, structuredData: { inLanguage: 'en' },
+    })).mockResolvedValueOnce(response({ ...metadata, title: 'Privacidad' }));
+    renderPage('/catalog/app/steam?lang=en');
+    await waitFor(() => expect(document.querySelectorAll('link[hreflang]')).toHaveLength(2));
+    expect(document.querySelector('link[hreflang="es"]')).toHaveAttribute('href', alternates.es);
+    expect(document.querySelector('meta[property="og:locale"]')).toHaveAttribute('content', 'en_US');
+    fireEvent.click(screen.getByText('Privacidad'));
+    await waitFor(() => expect(document.querySelectorAll('link[hreflang]')).toHaveLength(0));
+  });
+
   it('clears public tags on private navigation and never sends login tokens', async () => {
     vi.mocked(apiFetch).mockResolvedValue(response());
     renderPage();

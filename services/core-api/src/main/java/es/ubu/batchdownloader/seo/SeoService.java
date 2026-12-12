@@ -1,5 +1,6 @@
 package es.ubu.batchdownloader.seo;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
@@ -55,7 +56,8 @@ public class SeoService {
     }
 
     public record Metadata(String title, String description, String canonicalUrl, String imageUrl,
-            String imageAlt, String robots, String type, Map<String, Object> structuredData) {}
+            String imageAlt, String robots, String type, Map<String, Object> structuredData,
+            @JsonIgnore CatalogContent content, Map<String, String> alternates, @JsonIgnore String listing) {}
     public record Resolution(int status, Metadata metadata) {}
 
     public Resolution resolve(String requestedPath) {
@@ -73,10 +75,7 @@ public class SeoService {
         if (privateTitle != null) return privateShell(path, privateTitle);
         if (path.startsWith(APP_PREFIX) && oneSegment(path, APP_PREFIX)) {
             return repository.app(path.substring(APP_PREFIX.length()))
-                    .map(app -> page(APP_PREFIX + app.id(), app.name(),
-                            fallback(app.description(), "Consulta " + app.name() + " y sus opciones de descarga en Batch Downloader."),
-                            INDEX, "SoftwareApplication", app.publisher()))
-                    .orElseGet(this::notFound);
+                    .map(app -> application(app, requestedPath)).orElseGet(this::notFound);
         }
         if (path.startsWith(BUNDLE_PREFIX) && oneSegment(path, BUNDLE_PREFIX)) {
             return repository.bundle(path.substring(BUNDLE_PREFIX.length()))
@@ -89,6 +88,17 @@ public class SeoService {
     }
 
     private Resolution publicPage(String requestedPath, String path, List<String> staticPage) {
+        if (CATALOG_PATH.equals(path)) {
+            var filter = catalogFilter(requestedPath);
+            if (filter.isPresent()) {
+                var group = filter.get();
+                var entries = repository.collection(group.key(), group.platform());
+                return page(group.path(), group.title(), group.title() + " con instaladores disponibles. "
+                        + "Compara versiones y descarga varias aplicaciones en un ZIP.",
+                        entries.isEmpty() ? NOINDEX : INDEX, "CollectionPage", null, null, Map.of(), Map.of(),
+                        CatalogContent.listingHtml(entries));
+            }
+        }
         boolean bundleCatalog = path.startsWith(BUNDLE_CATALOG_PATH);
         boolean filtered = bundleCatalog ? filteredBundleCatalog(requestedPath) : filteredCatalog(requestedPath, path);
         boolean listing = CATALOG_PATH.equals(path) || BUNDLE_CATALOG_PATH.equals(path);
@@ -123,6 +133,31 @@ public class SeoService {
 
     private Resolution page(String path, String title, String description, String robots,
             String schemaType, String publisher) {
+        return page(path, title, description, robots, schemaType, publisher, null, Map.of(), Map.of(), "");
+    }
+
+    private static Optional<CatalogContent.Filter> catalogFilter(String requested) {
+        String clean = requested.replaceFirst("&searchMode=(semantic|lexical)$", "");
+        return CatalogContent.FILTERS.stream().filter(filter -> filter.path().equals(clean)).findFirst();
+    }
+
+    private Resolution application(SeoRepository.Application app, String requested) {
+        boolean translated = app.englishDescription() != null && !app.englishDescription().isBlank()
+                && !app.englishDescription().equals(app.description());
+        boolean english = translated && java.util.regex.Pattern.compile("[?&]lang=en(?:&|$)").matcher(requested).find();
+        String path = APP_PREFIX + app.id();
+        Map<String, String> alternates = translated
+                ? Map.of("es", baseUrl + path, "en", baseUrl + path + "?lang=en") : Map.of();
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("name", text(app.name(), 180));
+        var body = CatalogContent.app(app, english, repository, facts);
+        return page(english ? path + "?lang=en" : path, body.heading(), body.intro(), INDEX,
+                "SoftwareApplication", app.publisher(), body, facts, alternates, "");
+    }
+
+    private Resolution page(String path, String title, String description, String robots, String schemaType,
+            String publisher, CatalogContent body, Map<String, Object> facts, Map<String, String> alternates,
+            String listing) {
         String name = text(title, 180);
         String summary = text(description, 260);
         String canonical = baseUrl + path;
@@ -132,13 +167,14 @@ public class SeoService {
         structured.put("name", name);
         structured.put("description", summary);
         structured.put("url", canonical);
-        structured.put("inLanguage", "es");
+        structured.put("inLanguage", body == null ? "es" : body.language());
+        structured.putAll(facts);
         if (publisher != null && !publisher.isBlank()) {
             structured.put("publisher", Map.of("@type", "Organization", "name", text(publisher, 180)));
         }
         return new Resolution(200, new Metadata(name + " | " + BRAND, summary, canonical,
                 baseUrl + "/social/card.png?path=" + URLEncoder.encode(path, StandardCharsets.UTF_8) + "&v=3",
-                name + " — " + BRAND, robots, "website", Map.copyOf(structured)));
+                name + " — " + BRAND, robots, "website", Map.copyOf(structured), body, alternates, listing));
     }
 
     /** No acepta URLs externas, rutas ambiguas ni consultas que puedan filtrarse al documento. */
@@ -238,21 +274,49 @@ public class SeoService {
     }
 
     /** Las secuencias HTML y SSI del catálogo nunca se interpretan como marcado o instrucciones. */
-    public String html(Metadata metadata) {
-        String json;
+    private String safeJson(Object data) {
         try {
-            json = mapper.writeValueAsString(metadata.structuredData())
+            return mapper.writeValueAsString(data)
                     .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
                     .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("seo_serialization_failed", exception);
         }
-        return SeoStaticAssets.HTML.formatted(escape(metadata.title()), escape(metadata.description()), escape(metadata.robots()),
-                escape(metadata.canonicalUrl()), escape(metadata.type()), escape(metadata.title()),
+    }
+
+    public String html(Metadata metadata) {
+        var body = metadata.content();
+        boolean english = body != null && "en".equals(body.language());
+        var links = new StringBuilder();
+        metadata.alternates().forEach((locale, url) -> links.append("<link rel=\"alternate\" hreflang=\"")
+                .append(locale).append("\" href=\"").append(escape(url)).append("\">"));
+        if (body != null) {
+            links.append("<link rel=\"preload\" as=\"fetch\" crossorigin=\"use-credentials\" href=\"/api/v1/apps/")
+                    .append(URI.create(metadata.canonicalUrl()).getPath().substring(APP_PREFIX.length())).append("\">");
+        }
+        return SeoStaticAssets.HTML.formatted(english ? "en" : "es", links, escape(metadata.title()), escape(metadata.description()), escape(metadata.robots()),
+                escape(metadata.canonicalUrl()), escape(metadata.type()), english ? "en_US" : "es_ES", escape(metadata.title()),
                 escape(metadata.description()), escape(metadata.canonicalUrl()), escape(metadata.imageUrl()),
                 escape(metadata.imageAlt()), escape(metadata.title()), escape(metadata.description()),
-                escape(metadata.imageUrl()), escape(metadata.imageAlt()), json,
-                escape(metadata.title()), escape(metadata.description()));
+                escape(metadata.imageUrl()), escape(metadata.imageAlt()), safeJson(metadata.structuredData()),
+                escape(body == null ? metadata.title() : body.heading()), escape(body == null ? metadata.description() : body.intro()),
+                body == null ? listingHtml(metadata) : body.html(), english ? "Home" : "Inicio", english ? "Catalog" : "Catálogo",
+                english ? "Tags" : "Etiquetas", english ? "Publishers" : "Editores",
+                english ? "Terms" : "Condiciones", english ? "Privacy" : "Privacidad");
+    }
+
+    private String listingHtml(Metadata metadata) {
+        if (!metadata.listing().isEmpty()) return metadata.listing();
+        URI uri = URI.create(metadata.canonicalUrl());
+        if (!CATALOG_PATH.equals(uri.getPath()) || !INDEX.equals(metadata.robots())) return "";
+        int page = catalogPage(uri.toString());
+        var apps = repository.listing(page);
+        String html = CatalogContent.listingHtml(apps);
+        if (page > 1) html += "<a href=\"/catalog" + (page == 2 ? "" : "?page=" + (page - 1)) + "\">Anterior</a> ";
+        if (apps.size() == 12 && (long) page * 12 < repository.catalogAvailableCount()) {
+            html += "<a href=\"/catalog?page=" + (page + 1) + "\">Siguiente</a>";
+        }
+        return html;
     }
 
     public String sitemapIndex() {
@@ -276,8 +340,12 @@ public class SeoService {
             if (page != 1) return Optional.empty();
             PUBLIC_PAGES.keySet().stream().sorted().forEach(path -> xml.append("<url><loc>")
                     .append(escape(baseUrl + path)).append("</loc></url>"));
+            for (var collection : CatalogContent.FILTERS) {
+                if (repository.collection(collection.key(), collection.platform()).isEmpty()) continue;
+                xml.append("<url><loc>").append(escape(baseUrl + collection.path())).append("</loc></url>");
+            }
             long catalogPages = (repository.catalogAvailableCount() + 11) / 12;
-            for (long catalogPage = 2; catalogPage <= Math.min(catalogPages, 50_000L - PUBLIC_PAGES.size()); catalogPage++) {
+            for (long catalogPage = 2; catalogPage <= Math.min(catalogPages, 50_000L - PUBLIC_PAGES.size() - CatalogContent.FILTERS.size()); catalogPage++) {
                 xml.append("<url><loc>").append(escape(baseUrl + CATALOG_PATH))
                         .append("?page=").append(catalogPage).append("</loc></url>");
             }

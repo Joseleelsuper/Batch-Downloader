@@ -417,7 +417,7 @@ public class CatalogProjectionRepository {
      *     Winstall.
      * @return opciones con UUID exacto, sin URL final de descarga.
      */
-    private List<DownloadOption> downloadOptions(UUID appId) {
+    public List<DownloadOption> downloadOptions(UUID appId) {
         return jdbc.query(
                 """
                 SELECT rs.id, rs.filename, rs.extension, rs.final_domain, rs.score, rs.status, rs.metadata_json,

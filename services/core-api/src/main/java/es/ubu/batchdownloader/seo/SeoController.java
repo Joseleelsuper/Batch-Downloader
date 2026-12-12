@@ -63,8 +63,15 @@ public class SeoController {
                 }
             }
         }
+        String html;
+        try {
+            html = seo.html(resolved.metadata());
+        } catch (DataAccessException exception) {
+            resolved = seo.unavailable();
+            html = seo.html(resolved.metadata());
+        }
         return response(resolved.status(), HTML).varyBy(HttpHeaders.COOKIE)
-                .header("X-Robots-Tag", resolved.metadata().robots()).body(seo.html(resolved.metadata()));
+                .header("X-Robots-Tag", resolved.metadata().robots()).body(html);
     }
 
     @GetMapping("/image")

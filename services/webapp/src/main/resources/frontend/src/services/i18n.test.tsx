@@ -53,6 +53,27 @@ describe('I18nProvider', () => {
     await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/v1/locales/en', expect.anything()));
   });
 
+  it.each([
+    ['en', 'es-ES'],
+    ['es', 'en-US'],
+  ])('respeta el enlace en inglés o el navegador al abrir el catálogo (%s, %s)', async (htmlLang, browserLang) => {
+    Object.defineProperty(navigator, 'language', { configurable: true, value: browserLang });
+    const alternate = document.createElement('link');
+    alternate.rel = 'alternate';
+    alternate.hreflang = 'en';
+    document.head.append(alternate);
+    document.documentElement.lang = htmlLang;
+    try {
+      const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 304 }));
+      render(<I18nProvider fetcher={fetcher}><LocaleProbe /></I18nProvider>);
+      expect(screen.getByTestId('locale')).toHaveTextContent('en');
+      await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/v1/locales/en', expect.anything()));
+    } finally {
+      alternate.remove();
+      document.documentElement.lang = 'es';
+    }
+  });
+
   it('cambia de español a inglés y guarda la preferencia', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 304 }));
     render(<I18nProvider fetcher={fetcher}><><Message translationKey="nav.home" /><LocaleProbe /></></I18nProvider>);
