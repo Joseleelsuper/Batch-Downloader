@@ -37,7 +37,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  *
  * @author <a href="mailto:jgc1031@alu.ubu.es">José Gallardo Caballero</a>
  */
-@WebMvcTest({AdminAppController.class, LinuxInstallAdminController.class, AdminScraperController.class})
+@WebMvcTest({AdminAppController.class, LinuxInstallAdminController.class, AdminScraperController.class,
+        AdminSemanticController.class})
 @Import({SecurityConfig.class, AdminAppService.class, AdminAuditWebConfiguration.class})
 @TestPropertySource(properties = {
     "server.port=0",
@@ -87,6 +88,9 @@ class AdminAppSecurityTest {
 
     @MockitoBean
     private AdminScraperRepository scraper;
+
+    @MockitoBean
+    private SemanticStatusClient semantic;
 
     /**
      * Dato compartido {@code users} para los escenarios de prueba.
@@ -283,6 +287,37 @@ class AdminAppSecurityTest {
                 "00000000-0000-0000-0000-000000000099", "scraper.description.regenerate",
                 "scraper", "descriptions", java.util.Map.of(
                         "scope", "manual", "matched", 2, "enqueued", 1, "alreadyActive", 1));
+    }
+
+    @Test
+    void semanticModelsRequireAdminAndCsrfAndAuditSuccessfulChanges() throws Exception {
+        String path = "/api/v1/admin/semantic/models";
+        String activate = path + "/current/activate";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(post(path).contentType("application/zip").with(administrator()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(activate).param("confirmed", "true").with(administrator()))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(semantic);
+
+        var body = JsonNodeFactory.instance.objectNode().put("id", "sample");
+        when(semantic.upload(any(), org.mockito.ArgumentMatchers.eq("E5"),
+                org.mockito.ArgumentMatchers.eq("query: "), org.mockito.ArgumentMatchers.eq(""),
+                org.mockito.ArgumentMatchers.eq(0.82)))
+                .thenReturn(new SemanticStatusClient.Result(201, body));
+        when(semantic.activate("current", true))
+                .thenReturn(new SemanticStatusClient.Result(202, body));
+        mvc.perform(post(path).contentType("application/zip").content(new byte[] {80, 75})
+                        .param("version", "E5").param("minimumSimilarity", "0.82")
+                        .param("queryPrefix", "query: ").with(csrf()).with(administrator()))
+                .andExpect(status().isCreated());
+        mvc.perform(post(activate).param("confirmed", "true").with(csrf()).with(administrator()))
+                .andExpect(status().isAccepted());
+        String actor = "00000000-0000-0000-0000-000000000099";
+        org.mockito.Mockito.verify(audit).record(actor, "semantic.model.uploaded",
+                "semantic_model", "sample", java.util.Map.of());
+        org.mockito.Mockito.verify(audit).record(actor, "semantic.model.activation_requested",
+                "semantic_model", "current", java.util.Map.of());
     }
 
     @Test

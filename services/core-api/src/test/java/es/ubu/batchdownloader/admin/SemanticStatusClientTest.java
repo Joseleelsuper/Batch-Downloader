@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
+import es.ubu.batchdownloader.common.BadRequestException;
 import es.ubu.batchdownloader.common.ConflictException;
+import java.io.ByteArrayInputStream;
 import java.net.InetSocketAddress;
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -53,6 +55,45 @@ class SemanticStatusClientTest {
                 .isInstanceOf(ConflictException.class)
                 .extracting(exception -> ((ConflictException) exception).code())
                 .isEqualTo("semantic_status_internal_unauthorized");
+    }
+
+    @Test
+    void streamsZipAndKeepsPrefixesAndToken() throws Exception {
+        byte[] zip = {80, 75, 0, -1, 120};
+        AtomicReference<byte[]> bytes = new AtomicReference<>();
+        AtomicReference<String> query = new AtomicReference<>();
+        AtomicReference<String> token = new AtomicReference<>();
+        AtomicReference<String> type = new AtomicReference<>();
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/internal/v1/semantic/models", exchange -> {
+            bytes.set(exchange.getRequestBody().readAllBytes());
+            query.set(exchange.getRequestURI().getRawQuery());
+            token.set(exchange.getRequestHeaders().getFirst("X-Internal-Service-Token"));
+            type.set(exchange.getRequestHeaders().getFirst("Content-Type"));
+            byte[] body = "{\"id\":\"test\"}".getBytes();
+            exchange.sendResponseHeaders(201, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        var result = client().upload(new ByteArrayInputStream(zip), "E5+A", "query: ", "", 0.82);
+        assertThat(result.status()).isEqualTo(201);
+        assertThat(bytes.get()).isEqualTo(zip);
+        assertThat(token).hasValue("internal-secret");
+        assertThat(type).hasValue("application/zip");
+        assertThat(query.get()).isEqualTo(
+                "version=E5%2BA&queryPrefix=query%3A+&passagePrefix=&minimumSimilarity=0.82");
+    }
+
+    @Test
+    void requiresConfirmationAndValidModelIdentifier() {
+        server = createServer(202);
+        var semantic = client();
+        assertThatThrownBy(() -> semantic.activate("current", false))
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> semantic.activate("../path", true))
+                .isInstanceOf(BadRequestException.class);
+        assertThat(semantic.activate("current", true).status()).isEqualTo(202);
     }
 
     private HttpServer createServer(int status) {

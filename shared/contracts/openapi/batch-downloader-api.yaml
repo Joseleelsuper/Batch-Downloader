@@ -1777,6 +1777,95 @@ paths:
       x-required-roles:
       - ADMIN
       description: ''
+  /admin/semantic/models:
+    get:
+      operationId: getSemanticModels
+      summary: Consultar los modelos disponibles y el estado de la selección
+      tags: [Semantic admin]
+      x-required-roles: [ADMIN]
+      responses:
+        '200':
+          description: Biblioteca del volumen compartido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SemanticModels'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      operationId: uploadSemanticModel
+      summary: Validar un ZIP local y generar su manifiesto sin activarlo
+      tags: [Semantic admin]
+      x-required-roles: [ADMIN]
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      - name: version
+        in: query
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 200}
+      - name: minimumSimilarity
+        in: query
+        required: true
+        schema: {type: number, minimum: -1, maximum: 1}
+      - name: queryPrefix
+        in: query
+        schema: {type: string, maxLength: 1000}
+      - name: passagePrefix
+        in: query
+        schema: {type: string, maxLength: 1000}
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema: {type: string, format: binary}
+      responses:
+        '201':
+          description: Modelo guardado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SemanticModelId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Versión duplicada o subida en curso.
+        '413':
+          description: ZIP de más de 2 GiB.
+        '415':
+          description: Se requiere application/zip.
+        '422':
+          description: Modelo incompatible o ZIP no válido.
+  /admin/semantic/models/{modelId}/activate:
+    post:
+      operationId: activateSemanticModel
+      summary: Seleccionar un modelo y solicitar la reindexación de aplicaciones y paquetes
+      tags: [Semantic admin]
+      x-required-roles: [ADMIN]
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      - name: modelId
+        in: path
+        required: true
+        schema: {type: string, pattern: '^(current|[a-f0-9]{64})$'}
+      - name: confirmed
+        in: query
+        required: true
+        schema: {type: boolean, enum: [true]}
+      responses:
+        '202':
+          description: Solicitud guardada para el indexador.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SemanticModelId'
+        '400':
+          description: Identificador inválido o confirmación ausente.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ya está seleccionado o hay otra activación pendiente.
   /locales/{locale}:
     get:
       operationId: getLocale
@@ -5139,6 +5228,29 @@ components:
         consecutiveFailures:
           type: integer
           minimum: 0
+    SemanticModelId:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string}
+    SemanticModels:
+      type: object
+      required: [models, selectedId, status]
+      properties:
+        selectedId: {type: string}
+        status: {type: string, enum: [ready, pending, failed]}
+        models:
+          type: array
+          items:
+            type: object
+            required: [id, version, dimensions, queryPrefix, passagePrefix, minimumSimilarity]
+            properties:
+              id: {type: string}
+              version: {type: string}
+              dimensions: {type: integer, minimum: 1, maximum: 2000}
+              queryPrefix: {type: string}
+              passagePrefix: {type: string}
+              minimumSimilarity: {type: number, minimum: -1, maximum: 1}
     SemanticOverview:
       type: object
       additionalProperties: false

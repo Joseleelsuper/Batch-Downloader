@@ -1,6 +1,8 @@
 package es.ubu.batchdownloader.common.http;
 
+import java.io.InputStream;
 import java.net.URI;
+import java.net.http.HttpRequest;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -36,6 +38,7 @@ public final class InternalHttpRequest {
      * Cuerpo textual de la petición o respuesta; null en una petición significa ausencia de cuerpo.
      */
     private final String body;
+    private final InputStream stream;
     /**
      * Plazo máximo de ejecución HTTP; null mantiene el comportamiento del cliente subyacente.
      */
@@ -63,7 +66,7 @@ public final class InternalHttpRequest {
             String method,
             URI uri,
             String body) {
-        this(service, operation, method, uri, body, null, Map.of());
+        this(service, operation, method, uri, body, null, null, Map.of());
     }
 
     /**
@@ -77,6 +80,7 @@ public final class InternalHttpRequest {
      * @param uri URI interna completa del recurso de destino.
      * @param body Cuerpo textual de la petición o respuesta; null en una petición significa
      *     ausencia de cuerpo.
+     * @param stream Contenido binario de un solo uso, si existe.
      * @param timeout Plazo máximo de ejecución HTTP; null mantiene el comportamiento del cliente
      *     subyacente.
      * @param headers Cabeceras HTTP; las peticiones conservan una copia inmutable.
@@ -87,6 +91,7 @@ public final class InternalHttpRequest {
             String method,
             URI uri,
             String body,
+            InputStream stream,
             Duration timeout,
             Map<String, String> headers) {
         this.service = Objects.requireNonNull(service);
@@ -94,8 +99,24 @@ public final class InternalHttpRequest {
         this.method = Objects.requireNonNull(method);
         this.uri = Objects.requireNonNull(uri);
         this.body = body;
+        this.stream = stream;
         this.timeout = timeout;
         this.headers = Map.copyOf(headers);
+    }
+
+    /** Transmite un fichero sin materializarlo en memoria ni convertirlo a texto. */
+    public InternalHttpRequest withStream(InputStream source) {
+        return new InternalHttpRequest(
+                service, operation, method, uri, null, Objects.requireNonNull(source), timeout, headers);
+    }
+
+    HttpRequest.BodyPublisher publisher() {
+        if (stream != null) {
+            return HttpRequest.BodyPublishers.ofInputStream(() -> stream);
+        }
+        return body == null
+                ? HttpRequest.BodyPublishers.noBody()
+                : HttpRequest.BodyPublishers.ofString(body);
     }
 
     /**
@@ -109,7 +130,7 @@ public final class InternalHttpRequest {
         Map<String, String> copy = new LinkedHashMap<>(headers);
         copy.put(name, value);
         return new InternalHttpRequest(
-                service, operation, method, uri, body, timeout, copy);
+                service, operation, method, uri, body, stream, timeout, copy);
     }
 
     /**
@@ -120,7 +141,7 @@ public final class InternalHttpRequest {
      */
     public InternalHttpRequest withTimeout(Duration value) {
         return new InternalHttpRequest(
-                service, operation, method, uri, body, value, headers);
+                service, operation, method, uri, body, stream, value, headers);
     }
 
     /**

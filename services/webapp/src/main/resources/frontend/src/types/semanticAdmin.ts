@@ -30,3 +30,21 @@ export interface SemanticOverview {
   index: SemanticIndexState;
   indexer: SemanticWorkerStatus;
 }
+
+export interface ModelOptions {
+  version: string;
+  queryPrefix: string;
+  passagePrefix: string;
+  minimumSimilarity: number;
+}
+
+export interface AvailableModel extends ModelOptions {
+  id: string;
+  dimensions: number;
+}
+
+export interface SemanticModels {
+  models: AvailableModel[];
+  selectedId: string;
+  status: 'ready' | 'pending' | 'failed';
+}

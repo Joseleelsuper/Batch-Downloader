@@ -7,11 +7,13 @@ from psycopg_pool import PoolTimeout
 
 from app.health_router import router as health_router
 from app.http_context import lifespan
+from app.model_router import router as model_router
 from app.search_router import router as search_router
 
 app = FastAPI(title="Batch Downloader Semantic Service", lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(search_router)
+app.include_router(model_router)
 
 
 @app.exception_handler(PoolTimeout)

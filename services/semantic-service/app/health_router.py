@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -13,6 +12,7 @@ from app.http_context import (
     database,
     heartbeat_store,
     require_internal_service_token,
+    selected_path,
     settings,
     store,
 )
@@ -30,7 +30,7 @@ async def health() -> dict[str, object]:
     try:
         descriptor = current_model_manifest()
         artifact_ready = model_directory_ready(
-            Path(settings.model_dir),
+            selected_path(),
             manifest_name=settings.model_manifest_name,
         )
     except Exception:
@@ -98,7 +98,7 @@ async def health_ready(require_model: bool = False) -> JSONResponse:
         asyncio.to_thread(database.healthy),
         asyncio.to_thread(
             model_directory_ready,
-            Path(settings.model_dir),
+            selected_path(),
             manifest_name=settings.model_manifest_name,
         ),
     )

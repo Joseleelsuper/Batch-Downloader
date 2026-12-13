@@ -3,6 +3,7 @@ package es.ubu.batchdownloader.admin;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.NullNode;
+import es.ubu.batchdownloader.common.BadRequestException;
 import es.ubu.batchdownloader.common.ConflictException;
 import es.ubu.batchdownloader.common.http.InternalHttpExecutor;
 import es.ubu.batchdownloader.common.http.InternalHttpRequest;
@@ -14,18 +15,24 @@ import es.ubu.batchdownloader.common.http.ServiceTokenInternalHttpExecutor;
 import es.ubu.batchdownloader.common.http.TimeoutInternalHttpExecutor;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
-/** Consulta el estado semántico local para la pantalla administrativa de solo lectura. */
+/** Consulta el estado y gestiona los modelos locales desde administración. */
 @Component
 public class SemanticStatusClient {
+    private static final String MODELS = "/internal/v1/semantic/models";
+    private static final Duration UPLOAD_TIMEOUT = Duration.ofMinutes(30);
     private final InternalHttpExecutor executor;
+    private final InternalHttpExecutor uploadExecutor;
     private final ObjectMapper objectMapper;
     private final String serviceUrl;
 
@@ -39,7 +46,8 @@ public class SemanticStatusClient {
         this(
                 objectMapper,
                 serviceUrl,
-                instrumentedExecutor(internalServiceToken, requestTimeout, registry));
+                instrumentedExecutor(internalServiceToken, requestTimeout, registry),
+                instrumentedExecutor(internalServiceToken, UPLOAD_TIMEOUT, registry));
     }
 
     SemanticStatusClient(
@@ -51,13 +59,16 @@ public class SemanticStatusClient {
         this(
                 objectMapper,
                 serviceUrl,
-                executor(httpClient, internalServiceToken, requestTimeout));
+                executor(httpClient, internalServiceToken, requestTimeout),
+                executor(httpClient, internalServiceToken, UPLOAD_TIMEOUT));
     }
 
     private SemanticStatusClient(
             ObjectMapper objectMapper,
             String serviceUrl,
-            InternalHttpExecutor executor) {
+            InternalHttpExecutor executor,
+            InternalHttpExecutor uploadExecutor) {
+        this.uploadExecutor = uploadExecutor;
         this.executor = executor;
         this.objectMapper = objectMapper;
         this.serviceUrl = trimTrailingSlashes(serviceUrl);
@@ -70,8 +81,38 @@ public class SemanticStatusClient {
                 "GET",
                 URI.create(serviceUrl + "/semantic/health"),
                 null);
+        return execute(executor, request);
+    }
+
+    public Result models() {
+        return execute(executor, new InternalHttpRequest(
+                "semantic", "models", "GET", URI.create(serviceUrl + MODELS), null));
+    }
+
+    public Result upload(InputStream stream, String version, String queryPrefix,
+            String passagePrefix, double minimumSimilarity) {
+        String query = "?version=" + URLEncoder.encode(version, StandardCharsets.UTF_8)
+                + "&queryPrefix=" + URLEncoder.encode(queryPrefix, StandardCharsets.UTF_8)
+                + "&passagePrefix=" + URLEncoder.encode(passagePrefix, StandardCharsets.UTF_8)
+                + "&minimumSimilarity=" + minimumSimilarity;
+        return execute(uploadExecutor, new InternalHttpRequest(
+                "semantic", "upload", "POST", URI.create(serviceUrl + MODELS + query), null)
+                .withHeader("Content-Type", "application/zip")
+                .withStream(stream));
+    }
+
+    public Result activate(String id, boolean confirmed) {
+        if (!confirmed || !id.matches("current|[a-f0-9]{64}")) {
+            throw new BadRequestException("invalid_activation", "Confirma un modelo disponible.");
+        }
+        return execute(executor, new InternalHttpRequest(
+                "semantic", "activate", "POST",
+                URI.create(serviceUrl + MODELS + "/" + id + "/activate?confirmed=true"), null));
+    }
+
+    private Result execute(InternalHttpExecutor transport, InternalHttpRequest request) {
         try {
-            InternalHttpResponse response = executor.execute(request);
+            InternalHttpResponse response = transport.execute(request);
             if (response.statusCode() == 401) {
                 throw unavailable("semantic_status_internal_unauthorized");
             }
