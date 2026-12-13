@@ -42,7 +42,7 @@
   },
   "overrides": {
     "eslint-plugin-jsx-a11y-x": {
-      "minimatch": "11.0.9"
+      "minimatch": "11.0.10"
     }
   }
 }
