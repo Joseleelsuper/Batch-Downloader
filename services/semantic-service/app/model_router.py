@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from tempfile import TemporaryFile
 from zipfile import BadZipFile
 
+import anyio
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
@@ -55,14 +55,16 @@ async def upload(
         "minimumSimilarity": minimumSimilarity,
     }
     async with upload_lock:
-        library.root.mkdir(parents=True, exist_ok=True)
-        with TemporaryFile(dir=library.root) as archive:
+        await anyio.Path(library.root).mkdir(parents=True, exist_ok=True)
+        async with anyio.TemporaryFile[bytes](dir=str(library.root)) as archive:
+            received = 0
             async for chunk in request.stream():
-                if archive.tell() + len(chunk) > MAX_UPLOAD:
+                received += len(chunk)
+                if received > MAX_UPLOAD:
                     return JSONResponse({"code": "model_too_large"}, status_code=413)
-                await asyncio.to_thread(archive.write, chunk)
+                await archive.write(chunk)
             try:
-                key = await asyncio.to_thread(library.install, archive, metadata)
+                key = await anyio.to_thread.run_sync(library.install, archive.wrapped, metadata)
             except BadZipFile:
                 return JSONResponse({"code": "invalid_model_zip"}, status_code=422)
             except FileExistsError:

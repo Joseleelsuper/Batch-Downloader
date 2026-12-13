@@ -90,9 +90,13 @@ class SeoControllerTest {
         assertThat(english.alternates()).isEqualTo(spanish.alternates()).containsEntry("en", english.canonicalUrl())
                 .containsEntry("es", spanish.canonicalUrl());
         assertThat(service.html(english)).contains("lang=\"en\"", "hreflang=\"es\"", "hreflang=\"en\"",
-                "English editor", "editor&lt;4&gt;.exe", "x64", "cdn.example.org", "/api/v1/apps/" + APP_ID)
+                "English editor", "editor&lt;4&gt;.exe", "x64", "cdn.example.org", "/api/v1/apps/" + APP_ID,
+                "href=\"/\">Home</a>", "href=\"/catalog\">Catalog</a>", "href=\"/catalog/tags\">Tags</a>",
+                "href=\"/catalog/editors\">Publishers</a>", "href=\"/terms\">Terms</a>", "href=\"/privacy\">Privacy</a>")
                 .doesNotContain("never-reflect", "Editor en español", "5.0");
-        assertThat(service.html(spanish)).contains("Editor en español", "Descargar Editor de código para Windows");
+        assertThat(service.html(spanish)).contains("Editor en español", "Descargar Editor de código para Windows",
+                "href=\"/\">Inicio</a>", "href=\"/catalog\">Catálogo</a>", "href=\"/catalog/tags\">Etiquetas</a>",
+                "href=\"/catalog/editors\">Editores</a>", "href=\"/terms\">Condiciones</a>", "href=\"/privacy\">Privacidad</a>");
         mvc.perform(get("/api/v1/seo/metadata").param("path", "/catalog/app/editor?lang=en"))
                 .andExpect(jsonPath("$.alternates.en").value(english.canonicalUrl()))
                 .andExpect(jsonPath("$.content").doesNotExist()).andExpect(jsonPath("$.listing").doesNotExist());

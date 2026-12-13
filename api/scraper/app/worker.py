@@ -426,28 +426,26 @@ async def execute_scrape_with_watchdog(
         name=f"scrape-run-{request_id}",
     )
     try:
-        while True:
-            stale_run_id = await wait_for_stale_scrape(settings, request_id, scrape_task)
-            if stale_run_id is None:
-                return
-            logger.warning(
-                "scrape_heartbeat_stale",
-                request_id=str(request_id),
-                run_id=str(stale_run_id),
-            )
-            await cancel_scrape_task(scrape_task, str(stale_run_id))
-            recovered_run_id = await persist_stale_scrape_recovery(
-                settings,
-                session,
-                request_id,
-            )
-            if recovered_run_id is not None:
-                logger.warning(
-                    "stale_scrape_recovered",
-                    request_id=str(request_id),
-                    run_id=str(recovered_run_id),
-                )
+        stale_run_id = await wait_for_stale_scrape(settings, request_id, scrape_task)
+        if stale_run_id is None:
             return
+        logger.warning(
+            "scrape_heartbeat_stale",
+            request_id=str(request_id),
+            run_id=str(stale_run_id),
+        )
+        await cancel_scrape_task(scrape_task, str(stale_run_id))
+        recovered_run_id = await persist_stale_scrape_recovery(
+            settings,
+            session,
+            request_id,
+        )
+        if recovered_run_id is not None:
+            logger.warning(
+                "stale_scrape_recovered",
+                request_id=str(request_id),
+                run_id=str(recovered_run_id),
+            )
     except asyncio.CancelledError:
         if not scrape_task.done():
             await cancel_scrape_task(scrape_task, str(request_id))
@@ -530,11 +528,10 @@ async def cancel_scrape_task(scrape_task: asyncio.Task, run_id: str) -> None:
         raise StaleScrapeCancellationTimeout(
             f"Scrape run {run_id} did not stop after cancellation."
         )
-    try:
-        scrape_task.result()
-    except asyncio.CancelledError:
+    if scrape_task.cancelled():
         return
-    except Exception as exc:  # noqa: BLE001 - la tarea vigilada ya terminó con su propio error
+    exc = scrape_task.exception()
+    if exc is not None:
         logger.warning(
             "stale_scrape_finished_with_error",
             run_id=run_id,
