@@ -7,7 +7,7 @@ desde webs oficiales y exponer endpoints MVP de busqueda/descarga.
 
 ```bash
 pip install -r requirements-dev.txt
-playwright install chromium
+python -m playwright install --only-shell chromium
 alembic upgrade head
 uvicorn app.main:app
 python -m app.worker scrape-once

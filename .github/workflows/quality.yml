@@ -381,8 +381,8 @@ jobs:
       - name: Install browser-test dependencies
         run: npm ci --ignore-scripts
         working-directory: services/webapp/src/main/resources/frontend
-      - name: Install Chromium
-        run: node node_modules/playwright/cli.js install --with-deps chromium
+      - name: Install Chromium Headless Shell
+        run: node node_modules/playwright/cli.js install --with-deps --only-shell chromium
         working-directory: services/webapp/src/main/resources/frontend
       - name: Prepare example environments for the isolated Compose project
         run: |
