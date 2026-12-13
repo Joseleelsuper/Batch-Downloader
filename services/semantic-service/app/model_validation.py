@@ -5,13 +5,15 @@ import argparse
 import json
 import math
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
 
 MANIFEST_NAME = "batch-model.json"
-FORBIDDEN_SUFFIXES = (".bin", ".pkl", ".pickle", ".pt", ".pth", ".py")
+ALLOWED_SUFFIXES = frozenset({".safetensors", ".json", ".txt", ".model", ".md", ".vocab", ".spm"})
+# Compatibilidad con los índices HNSW convencionales de pgvector para vector.
+MAX_DIMENSIONS = 2000
 
 
 @dataclass(frozen=True)
@@ -49,12 +51,12 @@ class ModelDescriptor:
         if (
             not isinstance(dimensions, int)
             or isinstance(dimensions, bool)
-            or not 1 <= dimensions <= 2000
+            or not 1 <= dimensions <= MAX_DIMENSIONS
         ):
             raise RuntimeError("semantic_model_manifest_dimensions_invalid")
         if not isinstance(query_prefix, str) or not isinstance(passage_prefix, str):
             raise RuntimeError("semantic_model_manifest_prefix_invalid")
-        if len(query_prefix) > 1000 or len(passage_prefix) > 1000:
+        if any(len(prefix) > 1000 or "\x00" in prefix for prefix in (query_prefix, passage_prefix)):
             raise RuntimeError("semantic_model_manifest_prefix_invalid")
         if not isinstance(minimum_similarity, (int, float)) or isinstance(minimum_similarity, bool):
             raise RuntimeError("semantic_model_manifest_similarity_invalid")
@@ -97,8 +99,7 @@ def model_directory_ready(path: Path, *, manifest_name: str = MANIFEST_NAME) -> 
         load_model_manifest(path, manifest_name=manifest_name)
         files = _model_files(path)
         has_weights = any(item.suffix.lower() == ".safetensors" for item in files)
-        has_forbidden = any(item.suffix.lower() in FORBIDDEN_SUFFIXES for item in files)
-        return bool(files) and has_weights and not has_forbidden
+        return has_weights and all(item.suffix.lower() in ALLOWED_SUFFIXES for item in files)
     except (OSError, RuntimeError):
         return False
 
@@ -111,10 +112,17 @@ def validate_model_directory(
 ) -> tuple[ModelDescriptor, dict[str, object]]:
     """Carga el modelo local y verifica dimensiones, forma y valores finitos."""
     descriptor = load_model_manifest(path, manifest_name=manifest_name)
+    return probe_model(path, descriptor, device=device)
+
+
+def probe_model(
+    path: Path, descriptor: ModelDescriptor, *, device: str, detect_dimensions: bool = False,
+) -> tuple[ModelDescriptor, dict[str, object]]:
+    """Usa la dimensión real del modelo al importar y la verifica en cada reindexación."""
     files = _model_files(path)
     if not any(item.suffix.lower() == ".safetensors" for item in files):
         raise RuntimeError("semantic_model_incompatible_safetensors_required")
-    if any(item.suffix.lower() in FORBIDDEN_SUFFIXES for item in files):
+    if any(item.suffix.lower() not in ALLOWED_SUFFIXES for item in files):
         raise RuntimeError("semantic_model_incompatible_unsafe_file")
     from sentence_transformers import SentenceTransformer
 
@@ -126,6 +134,10 @@ def validate_model_directory(
         local_files_only=True,
     )
     actual = int(model.get_embedding_dimension())
+    if not 1 <= actual <= MAX_DIMENSIONS:
+        raise RuntimeError("semantic_model_manifest_dimensions_invalid")
+    if detect_dimensions:
+        descriptor = replace(descriptor, dimensions=actual)
     if actual != descriptor.dimensions:
         raise RuntimeError("semantic_model_dimension_mismatch")
     probes = [

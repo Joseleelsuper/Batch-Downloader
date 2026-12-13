@@ -11,6 +11,7 @@ export interface SeoMetadata {
   robots: string;
   type: string;
   structuredData: Record<string, unknown> | null;
+  alternates?: Record<string, string>;
 }
 
 function meta(attribute: 'name' | 'property', key: string, content?: string | null) {
@@ -32,7 +33,15 @@ function applyMetadata(value: SeoMetadata) {
   meta('property', 'og:url', value.canonicalUrl);
   meta('property', 'og:type', value.type);
   meta('property', 'og:site_name', 'Batch Downloader');
-  meta('property', 'og:locale', 'es_ES');
+  meta('property', 'og:locale', value.structuredData?.inLanguage === 'en' ? 'en_US' : 'es_ES');
+  document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((link) => link.remove());
+  for (const [language, href] of Object.entries(value.alternates ?? {})) {
+    const link = document.createElement('link');
+    link.rel = 'alternate';
+    link.hreflang = language;
+    link.href = href;
+    document.head.append(link);
+  }
   meta('property', 'og:image', value.imageUrl);
   meta('property', 'og:image:alt', value.imageUrl ? value.imageAlt : null);
   meta('property', 'og:image:width', value.imageUrl ? '1200' : null);

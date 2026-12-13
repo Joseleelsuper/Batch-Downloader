@@ -17,7 +17,8 @@ from app.config import Settings, get_settings
 from app.database import Database
 from app.embeddings import EmbeddingRuntime
 from app.heartbeat import WorkerHeartbeat
-from app.model_validation import validate_model_directory
+from app.model_library import ModelLibrary
+from app.model_validation import model_directory_ready, validate_model_directory
 from app.store import SemanticStore
 
 logger = logging.getLogger("semantic-indexer")
@@ -196,6 +197,60 @@ class SemanticIndexer:
         return seen, changed, self.store.finish_sweep(started, model_version=model_version)
 
 
+def _activate(
+    indexer: SemanticIndexer, library: ModelLibrary, model_id: str, heartbeat: WorkerHeartbeat,
+) -> None:
+    """La petición persiste hasta reconstruir ambas colecciones, incluso tras un reinicio."""
+    try:
+        report = indexer.run_once()
+        bundles = synchronize_bundles(indexer)
+        if report["expected"] != report["indexed"] or (bundles and not bundles.get("acknowledged")):
+            raise RuntimeError("semantic_activation_incomplete")
+    except Exception as error:
+        heartbeat.failure(error)
+        logger.exception("semantic_activation_failed")
+        library.finish(model_id, success=False)
+        raise
+    library.finish(model_id, success=True)
+    heartbeat.success()
+
+
+def _wait_for_activation(library: ModelLibrary, interval: float) -> None:
+    deadline = time.monotonic() + interval
+    while not library.pending.exists():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return
+        time.sleep(min(5.0, remaining))
+
+
+def _ordinary_cycle(indexer: SemanticIndexer, heartbeat: WorkerHeartbeat, loop: bool) -> None:
+    try:
+        bundle_report = synchronize_bundles(indexer)
+        if bundle_report is not None:
+            logger.info("bundle_semantic_index_completed %s", bundle_report)
+    except Exception as exception:
+        heartbeat.failure(exception)
+        logger.exception(
+            "bundle_semantic_index_failed error=%s", exception.__class__.__name__,
+        )
+        if not loop:
+            raise
+    try:
+        report = indexer.run_scheduled() if loop else indexer.run_once()
+        if report is not None:
+            logger.info("semantic_index_completed %s", report)
+        heartbeat.success()
+    except Exception as exception:
+        heartbeat.failure(exception)
+        logger.exception(
+            "semantic_index_failed error=%s",
+            exception.__class__.__name__,
+        )
+        if not loop:
+            raise
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sincroniza MySQL con pgvector")
     parser.add_argument("--loop", action="store_true")
@@ -209,35 +264,38 @@ def main() -> None:
         interval_seconds=indexer.settings.worker_heartbeat_interval_seconds,
     )
     heartbeat.start()
+    base = indexer.settings
+    library = ModelLibrary(base)
+    interval = max(5.0, base.index_interval_seconds)
     try:
         while True:
-            try:
-                bundle_report = synchronize_bundles(indexer)
-                if bundle_report is not None:
-                    logger.info("bundle_semantic_index_completed %s", bundle_report)
-            except Exception as exception:
-                heartbeat.failure(exception)
-                logger.exception(
-                    "bundle_semantic_index_failed error=%s", exception.__class__.__name__,
-                )
+            selection = library.selection()
+            path = library.path(selection.id)
+            indexer.settings = base.model_copy(update={"model_dir": str(path)})
+            if selection.status == "pending":
+                try:
+                    _activate(indexer, library, selection.id, heartbeat)
+                except Exception:
+                    if not arguments.loop:
+                        raise
                 if not arguments.loop:
-                    raise
-            try:
-                report = indexer.run_scheduled() if arguments.loop else indexer.run_once()
-                if report is not None:
-                    logger.info("semantic_index_completed %s", report)
+                    break
+                _wait_for_activation(library, interval)
+                continue
+            if arguments.loop and not model_directory_ready(
+                path, manifest_name=base.model_manifest_name,
+            ):
                 heartbeat.success()
-            except Exception as exception:
-                heartbeat.failure(exception)
-                logger.exception(
-                    "semantic_index_failed error=%s",
-                    exception.__class__.__name__,
-                )
+                time.sleep(5)
+                continue
+            if selection.status == "failed":
                 if not arguments.loop:
-                    raise
+                    raise RuntimeError("semantic_activation_requires_retry")
+            else:
+                _ordinary_cycle(indexer, heartbeat, arguments.loop)
             if not arguments.loop:
                 break
-            time.sleep(max(5.0, indexer.settings.index_interval_seconds))
+            _wait_for_activation(library, interval)
     finally:
         heartbeat.close()
         indexer.close()

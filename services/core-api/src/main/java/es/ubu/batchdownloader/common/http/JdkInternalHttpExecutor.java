@@ -41,11 +41,7 @@ public final class JdkInternalHttpExecutor implements InternalHttpExecutor {
             builder.timeout(request.timeout());
         }
         request.headers().forEach(builder::header);
-        builder.method(
-                request.method(),
-                request.body() == null
-                        ? HttpRequest.BodyPublishers.noBody()
-                        : HttpRequest.BodyPublishers.ofString(request.body()));
+        builder.method(request.method(), request.publisher());
         try {
             HttpResponse<String> response = client.send(
                     builder.build(),

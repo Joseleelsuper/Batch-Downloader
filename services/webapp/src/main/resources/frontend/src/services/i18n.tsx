@@ -121,6 +121,11 @@ function validLocale(value: unknown): string {
 }
 
 function initialLocale(): LocaleState {
+  // Solo el enlace traducido explícito cambia la detección inicial del navegador.
+  if (typeof document !== 'undefined' && document.documentElement.lang === 'en'
+    && document.head.querySelector('link[rel="alternate"][hreflang="en"]')) {
+    return { locale: 'en', catalog: mergedCatalog('en') };
+  }
   const language = typeof navigator === 'undefined' ? DEFAULT_LOCALE : navigator.language.toLowerCase();
   const locale = language === 'en' || language.startsWith('en-') ? 'en' : DEFAULT_LOCALE;
   return { locale, catalog: mergedCatalog(locale) };

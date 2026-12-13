@@ -8,6 +8,9 @@
 
 Descarga y empaqueta varios instaladores en un solo trabajo.
 
+> [!Important]
+> Se utiliza Java 25 LTS (Temurin 25.0.5.1+2) para aplicar el [CSPU de noviembre de 2026](https://www.oracle.com/security-alerts/cspunov2026.html) y la [mitigación de eMudhra](https://ops.java/emudhra), ampliada el 24/10/2026 para [CVE-2026-114820](https://www.oracle.com/security-alerts/alert-cve-2026-114820.html)
+
 ## Índice
 
 - [Inicio rápido](#inicio-rápido)
@@ -28,31 +31,32 @@ git clone https://github.com/Joseleelsuper/Batch-Downloader.git
 cd Batch-Downloader
 ```
 
-Para instalar una [versión publicada](https://github.com/Joseleelsuper/Batch-Downloader/releases), selecciona su etiqueta con `git switch --detach` seguido del nombre de la etiqueta. Después ejecuta el script de tu sistema desde la raíz del clon.
+Ejecuta el inicializador de tu sistema para crear los `.env` que falten a partir de las plantillas.
 
 **Windows (PowerShell)**
 
 ```powershell
-.\init-env.ps1
+.\scripts\init-env.ps1
 ```
 
 **Linux y macOS**
 
 ```sh
-sh ./init-env.sh
+sh ./scripts/init-env.sh
 ```
 
-Los scripts copian cada `.env.example` versionado a un `.env` en la misma carpeta. Al crear el `.env` raíz desde una etiqueta de release, fijan `GHCR_IMAGE_TAG` al SHA de esa versión para que Compose descargue sus imágenes. Si el `.env` ya existe, se conserva. Después, configura tus credenciales locales en el `.env` raíz.
+El `.env` raíz se crea con los valores de desarrollo de `.env.example`. Usa
+secretos propios en producción. Las claves de OpenAI, Groq, DeepSeek y Resend
+pueden quedar vacías si no se usan esas integraciones.
 
-El Compose GHCR obtiene todas sus variables del `.env` raíz y no carga las plantillas por servicio.
+Arranca el entorno local con Docker Compose.
 
-### Stack completo
-
-El scraper, Core y el servicio semántico aplican sus migraciones al arrancar. El servicio semántico aplica las versiones pendientes de PostgreSQL antes de aceptar peticiones; verifica los checksums sin repetir versiones y serializa los arranques simultáneos mediante un bloqueo de base de datos. Si una migración falla, el arranque se detiene y el indexador espera.
-
-```powershell
-docker compose up --build --force-recreate
+```sh
+docker compose up --build
 ```
+
+> [!Note]
+> Sin el modelo semántico, el servicio de búsqueda semántica no funciona, valga la redundancia.
 
 ### Un servicio, BBDD o API
 
@@ -72,13 +76,8 @@ Sustituye `core-api` por cualquier nombre devuelto por `docker compose config --
 
 ## Tests
 
-La [política de conservación](docs/privacy-retention.md) describe la limpieza de datos,
-el historial de cuenta y la caducidad de copias, con los pasos para aplicar y verificar la configuración.
-
-Los comandos asumen que las dependencias Python y Node ya están instaladas. Maven se ejecuta en Docker para no exigir una instalación local.
-
-> [!Important]
-> Se utiliza Java 25 LTS (Temurin 25.0.5.1+2) para aplicar el [CSPU de noviembre de 2026](https://www.oracle.com/security-alerts/cspunov2026.html) y la [mitigación de eMudhra](https://ops.java/emudhra), ampliada el 24/10/2026 para [CVE-2026-114820](https://www.oracle.com/security-alerts/alert-cve-2026-114820.html): se retiran las raíces emSign G1, G2, G3 y AAA Certificate Services.
+> [!Note]
+> Los comandos asumen que las dependencias Python y Node ya están instaladas. Maven se ejecuta en Docker para no exigir una instalación local.
 
 ### Todos los tests
 
@@ -123,8 +122,6 @@ Permisos:
 - **Operativo** no tiene autenticación de aplicación y debe restringirse por red. Todas las operaciones `POST`, `PUT`, `PATCH` y `DELETE` realizadas desde el navegador requieren además el token obtenido en `GET /api/v1/auth/csrf`; los endpoints internos no usan CSRF.
 
 El contrato público versionado está en [`shared/contracts/openapi/batch-downloader-api.yaml`](shared/contracts/openapi/batch-downloader-api.yaml).
-
-El catálogo de aplicaciones admite `architecture`, etiquetas repetidas `tag` y `minimumTags` para exigir un mínimo de etiquetas distintas; omitir el mínimo exige todas. El catálogo de bundles admite `direction=asc|desc`, con desempates estables y un índice alfabético coherente con el sentido elegido. Véase el [alcance y la validación de la entrega de enero](docs/tfg/alcance-enero-2027.md) para la selección temporal y la clonación.
 
 El contrato para herramientas de IA está versionado en [`shared/contracts/openapi/batch-downloader-ai-api.json`](shared/contracts/openapi/batch-downloader-ai-api.json) y se sirve en `/openapi.json`. Incluye exclusivamente siete consultas `GET` sin sesión: búsqueda, filtros, estadísticas y detalle de aplicaciones; listado, filtros y detalle de bundles públicos u oficiales. No incluye autenticación, cookies, CSRF, descargas ni operaciones de usuario, administración o servicios internos.
 
@@ -335,7 +332,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 <details>
 <summary><strong>Semantic Service</strong> — <code>services/semantic-service/.env.example</code></summary>
 
-La búsqueda semántica utiliza los vectores vigentes aunque la cobertura sea parcial, sin mezclar coincidencias literales. El indexador sondea el final del scraper cada 300 segundos por defecto y lo procesa también fuera de la ventana nocturna (01:00–07:00, Europe/Madrid); conserva además los barridos de esa ventana para otros cambios. El checkpoint solo avanza cuando termina de indexar o el catálogo está vacío, por lo que reinicios y fallos se reintentan. La migración `0010_scraper_index_checkpoint.sql` se aplica automáticamente al arrancar el servicio semántico, registrando su versión y checksum.
+La búsqueda semántica utiliza los vectores vigentes aunque la cobertura sea parcial, sin mezclar coincidencias literales. El indexador sondea el final del scraper cada 300 segundos por defecto y lo procesa también fuera de la ventana nocturna (01:00–07:00, Europe/Madrid); conserva además los barridos de esa ventana para otros cambios. El checkpoint solo avanza cuando termina de indexar o el catálogo está vacío, por lo que los reinicios y fallos se reintentan.
 
 | Variables | Uso |
 | --- | --- |

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -13,6 +12,7 @@ from app.http_context import (
     database,
     heartbeat_store,
     require_internal_service_token,
+    selected_path,
     settings,
     store,
 )
@@ -30,7 +30,7 @@ async def health() -> dict[str, object]:
     try:
         descriptor = current_model_manifest()
         artifact_ready = model_directory_ready(
-            Path(settings.model_dir),
+            selected_path(),
             manifest_name=settings.model_manifest_name,
         )
     except Exception:
@@ -93,20 +93,20 @@ async def health_live() -> dict[str, str]:
 
 
 @router.get("/semantic/health/ready")
-async def health_ready() -> JSONResponse:
+async def health_ready(require_model: bool = False) -> JSONResponse:
     database_ready, model_ready = await asyncio.gather(
         asyncio.to_thread(database.healthy),
         asyncio.to_thread(
             model_directory_ready,
-            Path(settings.model_dir),
+            selected_path(),
             manifest_name=settings.model_manifest_name,
         ),
     )
-    ready = database_ready and model_ready
+    ready = database_ready and (model_ready or (settings.model_optional and not require_model))
     return JSONResponse(
         status_code=200 if ready else 503,
         content={
-            "status": "ok" if ready else "degraded",
+            "status": "ok" if database_ready and model_ready else "degraded",
             "service": "semantic-service",
             "database": database_ready,
             "modelReady": model_ready,

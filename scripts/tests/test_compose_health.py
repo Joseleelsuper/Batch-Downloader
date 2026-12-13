@@ -107,6 +107,25 @@ class ComposeHealthTest(unittest.TestCase):
         self.assertEqual("healthy", statuses["mysql"].health)
         self.assertEqual(0, statuses["minio-init"].exit_code)
 
+    def test_local_semantic_capability_requires_model_even_when_api_is_healthy(self) -> None:
+        rows = (
+            '{"Service":"semantic-service","State":"running","Health":"healthy","ExitCode":0}\n'
+        )
+        env_file = compose_health.REPOSITORY_ROOT / ".env.example"
+        with mock.patch.object(compose_health, "run_command", side_effect=[
+            SimpleNamespace(returncode=0, stdout=rows), SimpleNamespace(returncode=1),
+        ]):
+            statuses = compose_health.runtime_status(compose_health.COMPOSE_FILES["local"], env_file)
+
+        self.assertEqual("failed", compose_health.service_readiness("semantic-service", statuses))
+
+    def test_only_local_compose_allows_the_optional_model_setting(self) -> None:
+        configuration = {"services": {"semantic-service": {
+            "environment": {"SEMANTIC_MODEL_OPTIONAL": "true"},
+        }}}
+        self.assertEqual([], compose_health.validate_ghcr_environment(configuration, "local"))
+        self.assertTrue(compose_health.validate_ghcr_environment(configuration))
+
     def test_cycle_detection_returns_the_dependency_chain(self) -> None:
         cycles = compose_health.graph_cycles({"a": {"b"}, "b": {"a"}})
 

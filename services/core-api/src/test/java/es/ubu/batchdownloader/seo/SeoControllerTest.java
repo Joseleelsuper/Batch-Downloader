@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import es.ubu.batchdownloader.catalog.CatalogDtos.DownloadOption;
+import es.ubu.batchdownloader.catalog.CatalogProjectionRepository;
 import es.ubu.batchdownloader.common.UuidBytes;
 import es.ubu.batchdownloader.identity.domain.UserAccount;
 import es.ubu.batchdownloader.identity.infrastructure.security.AccountPrincipal;
@@ -38,6 +40,7 @@ class SeoControllerTest {
     private MockMvc mvc;
     private SeoService service;
     private CurrentAccount accounts;
+    private final CatalogProjectionRepository projections = mock(CatalogProjectionRepository.class);
 
     @BeforeEach
     void setup() {
@@ -46,16 +49,19 @@ class SeoControllerTest {
         jdbc.execute("""
                 CREATE TABLE software_apps(id BINARY(16) PRIMARY KEY, slug VARCHAR(180), winstall_id VARCHAR(180),
                     name VARCHAR(180), description TEXT, publisher VARCHAR(180), app_status VARCHAR(16), updated_at TIMESTAMP,
-                    catalog_status VARCHAR(16))
+                    catalog_status VARCHAR(16), long_description TEXT, long_description_en TEXT, latest_version VARCHAR(80),
+                    download_count BIGINT DEFAULT 0, normalized_name VARCHAR(180))
                 """);
         jdbc.execute("""
                 CREATE TABLE bundles(id BINARY(16) PRIMARY KEY, slug VARCHAR(180), name VARCHAR(180), description TEXT,
                     visibility VARCHAR(16), owner_id CHAR(36), updated_at TIMESTAMP)
                 """);
+        jdbc.execute("CREATE TABLE software_app_tags(software_app_id BINARY(16), normalized_tag VARCHAR(80))");
+        jdbc.execute("CREATE TABLE download_sources(software_app_id BINARY(16), operating_system VARCHAR(16), catalog_available INT)");
         insertApp(APP_ID, "editor", "Editor de código", "Un editor para trabajar con proyectos.", "active");
         jdbc.update("INSERT INTO bundles VALUES(?, 'tools', 'Herramientas de trabajo', 'Editores y utilidades.', 'public', NULL, CURRENT_TIMESTAMP)",
                 UuidBytes.fromUuid(BUNDLE_ID));
-        SeoRepository repository = new SeoRepository(jdbc);
+        SeoRepository repository = new SeoRepository(jdbc, projections);
         service = new SeoService(repository, new ObjectMapper(), "https://batchdownloader.dev");
         accounts = mock(CurrentAccount.class);
         mvc = MockMvcBuilders.standaloneSetup(
@@ -68,6 +74,54 @@ class SeoControllerTest {
     }
 
     @Test
+    void localizedAppUsesVerifiedOptionsAndTheExistingCatalogRoute() throws Exception {
+        var untranslated = service.resolve("/catalog/app/editor?lang=en").metadata();
+        assertThat(untranslated.alternates()).isEmpty();
+        assertThat(untranslated.canonicalUrl()).endsWith("/catalog/app/" + APP_ID);
+        jdbc.update("UPDATE software_apps SET long_description='Editor en español', long_description_en='English editor', latest_version='5.0'");
+        when(projections.downloadOptions(APP_ID)).thenReturn(List.of(new DownloadOption("ref", "editor<4>.exe",
+                ".exe", "windows", "x64", "4.1", true, "latest", "official", 90, "cdn.example.org", true)));
+        var english = service.resolve("/catalog/app/editor?lang=en&query=never-reflect").metadata();
+        assertThat(english.canonicalUrl()).endsWith("/catalog/app/" + APP_ID + "?lang=en");
+        assertThat(english.structuredData()).containsEntry("name", "Editor de código")
+                .containsEntry("softwareVersion", "4.1").containsEntry("operatingSystem", List.of("Windows"))
+                .containsEntry("inLanguage", "en");
+        var spanish = service.resolve("/catalog/app/" + APP_ID).metadata();
+        assertThat(english.alternates()).isEqualTo(spanish.alternates()).containsEntry("en", english.canonicalUrl())
+                .containsEntry("es", spanish.canonicalUrl());
+        assertThat(service.html(english)).contains("lang=\"en\"", "hreflang=\"es\"", "hreflang=\"en\"",
+                "English editor", "editor&lt;4&gt;.exe", "x64", "cdn.example.org", "/api/v1/apps/" + APP_ID)
+                .doesNotContain("never-reflect", "Editor en español", "5.0");
+        assertThat(service.html(spanish)).contains("Editor en español", "Descargar Editor de código para Windows");
+        mvc.perform(get("/api/v1/seo/metadata").param("path", "/catalog/app/editor?lang=en"))
+                .andExpect(jsonPath("$.alternates.en").value(english.canonicalUrl()))
+                .andExpect(jsonPath("$.content").doesNotExist()).andExpect(jsonPath("$.listing").doesNotExist());
+        jdbc.update("UPDATE software_apps SET catalog_status='review'");
+        String unavailable = service.html(service.resolve("/catalog/app/editor").metadata());
+        assertThat(unavailable).doesNotContain("Descargar Editor", "cdn.example.org", "softwareVersion");
+        assertThat(service.resolve("/en/catalog/app/editor").status()).isEqualTo(404);
+    }
+
+    @Test
+    void onlyCuratedAvailableFiltersWithResultsAreInTheSitemap() {
+        var key = UuidBytes.fromUuid(APP_ID);
+        jdbc.update("INSERT INTO software_app_tags VALUES(?, 'editor')", key);
+        jdbc.update("INSERT INTO download_sources VALUES(?, 'windows', 1)", key);
+        assertThat(service.html(service.resolve("/catalog").metadata())).contains("/catalog/app/" + APP_ID);
+        var filtered = service.resolve("/catalog?tag=editor&status=available&searchMode=semantic").metadata();
+        assertThat(filtered.canonicalUrl()).endsWith("/catalog?tag=editor&status=available");
+        assertThat(filtered.robots()).isEqualTo("index, follow");
+        assertThat(filtered.description()).startsWith("Editores con instaladores disponibles");
+        assertThat(service.html(filtered)).contains("/catalog/app/" + APP_ID, "Editores");
+        assertThat(service.resolve("/catalog?tag=editor&status=available&query=x").metadata().robots()).startsWith("noindex");
+        assertThat(service.resolve("/catalog?os=linux&status=available").metadata().robots()).startsWith("noindex");
+        assertThat(service.sitemap("static", 1).orElseThrow()).contains("/catalog?tag=editor&amp;status=available",
+                "/catalog?os=windows&amp;status=available").doesNotContain("?os=linux");
+        jdbc.update("UPDATE software_apps SET app_status='inactive'");
+        assertThat(service.sitemap("static", 1).orElseThrow()).doesNotContain("?tag=editor", "?os=windows");
+    }
+
+    @Test
     void initialHtmlContainsDynamicMetadataCrawlableSummaryAndOneFrontendInclude() throws Exception {
         String html = mvc.perform(get("/api/v1/seo/html")
                         .header("X-Original-URI", "/catalog/app/editor"))
@@ -75,7 +129,7 @@ class SeoControllerTest {
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(html).contains("<h1>Editor de código | Batch Downloader</h1>",
+        assertThat(html).contains("<h1>Editor de código</h1>",
                 "property=\"og:title\" content=\"Editor de código | Batch Downloader\"",
                 "name=\"twitter:card\" content=\"summary_large_image\"",
                 "https://batchdownloader.dev/catalog/app/" + APP_ID,
@@ -138,7 +192,7 @@ class SeoControllerTest {
 
     @Test
     void trailingSlashNormalizationPreservesCanonicalPathsAndRejectsAmbiguousSeparators() {
-        SeoService withTrailingSlash = new SeoService(new SeoRepository(jdbc), new ObjectMapper(), "https://batchdownloader.dev/");
+        SeoService withTrailingSlash = new SeoService(new SeoRepository(jdbc, projections), new ObjectMapper(), "https://batchdownloader.dev/");
         assertThat(withTrailingSlash.resolve("/").metadata().canonicalUrl()).isEqualTo("https://batchdownloader.dev/");
         assertThat(withTrailingSlash.resolve("/catalog/").metadata().canonicalUrl()).isEqualTo("https://batchdownloader.dev/catalog");
         assertThat(withTrailingSlash.resolve("/catalog/app/editor/?ignored=true").metadata().canonicalUrl())
@@ -214,7 +268,7 @@ class SeoControllerTest {
         for (int index = 0; index < 1_000; index++) {
             rows.add(new Object[]{UuidBytes.fromUuid(UUID.randomUUID()), "app-" + index, "Package." + index, "App " + index});
         }
-        jdbc.batchUpdate("INSERT INTO software_apps VALUES(?, ?, ?, ?, 'Description', 'Publisher', 'active', CURRENT_TIMESTAMP, 'available')", rows);
+        jdbc.batchUpdate("INSERT INTO software_apps VALUES(?, ?, ?, ?, 'Description', 'Publisher', 'active', CURRENT_TIMESTAMP, 'available', NULL, NULL, NULL, 0, NULL)", rows);
         UUID inactive = UUID.randomUUID();
         insertApp(inactive, "hidden", "Invisible", "Never public", "inactive");
         jdbc.update("UPDATE bundles SET visibility='private'");
@@ -282,7 +336,7 @@ class SeoControllerTest {
             insertApp(UUID.randomUUID(), "page-" + index, "App " + index, "Descripción", "active");
         }
         assertThat(renderer.render(service.resolve("/catalog?page=2").metadata())).isNotEqualTo(catalog);
-        SeoService local = new SeoService(new SeoRepository(jdbc), new ObjectMapper(), "http://localhost:3000");
+        SeoService local = new SeoService(new SeoRepository(jdbc, projections), new ObjectMapper(), "http://localhost:3000");
         assertThat(renderer.render(local.resolve("/catalog").metadata())).isNotEqualTo(catalog);
     }
 
@@ -316,7 +370,7 @@ class SeoControllerTest {
     }
 
     private void insertApp(UUID id, String slug, String name, String description, String state) {
-        jdbc.update("INSERT INTO software_apps VALUES(?, ?, 'Editor.Package', ?, ?, 'Editor publisher', ?, CURRENT_TIMESTAMP, 'available')",
+        jdbc.update("INSERT INTO software_apps VALUES(?, ?, 'Editor.Package', ?, ?, 'Editor publisher', ?, CURRENT_TIMESTAMP, 'available', NULL, NULL, NULL, 0, NULL)",
                 UuidBytes.fromUuid(id), slug, name, description, state);
     }
 }

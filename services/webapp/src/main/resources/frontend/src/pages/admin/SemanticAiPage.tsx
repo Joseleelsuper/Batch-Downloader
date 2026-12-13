@@ -2,20 +2,36 @@ import { AsyncContent } from '../../components/AsyncContent';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
 import { BrainCircuit, CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
 import { ApiRequestError } from '../../api/http';
-import { fetchSemanticOverview } from '../../api/semanticAdmin';
+import { usePollingTask } from '../../hooks/usePollingTask';
+import { ModelLibrary } from './ModelLibrary';
+import { fetchSemanticModels, fetchSemanticOverview } from '../../api/semanticAdmin';
 import { useLocale, useTranslation, type Translator } from '../../services/i18n';
 import type { SemanticOverview } from '../../types/semanticAdmin';
 
 export function SemanticAiPage() {
   const t = useTranslation();
   const resource = useAsyncResource(() => fetchSemanticOverview());
+  const library = useAsyncResource(() => fetchSemanticModels());
   const overview = resource.data;
+  function refresh() {
+    resource.refresh();
+    library.refresh();
+  }
+  usePollingTask({
+    enabled: library.data?.status === 'pending' && !library.loading,
+    intervalMs: 5000,
+    task: async () => refresh(),
+  });
   return (
     <section className="admin-panel semantic-admin">
-      <SemanticHeader loading={resource.loading} onRefresh={resource.refresh} t={t} />
+      <SemanticHeader loading={resource.loading || library.loading} onRefresh={refresh} t={t} />
       <AsyncContent {...resource} hasData={overview !== undefined} onRetry={resource.refresh}
         errorMessage={resource.error ? errorMessage(t, resource.error) : undefined}>
         {overview ? <SemanticOverviewContent overview={overview} t={t} /> : null}
+      </AsyncContent>
+      <AsyncContent {...library} hasData={library.data !== undefined} onRetry={library.refresh}
+        errorMessage={t('semantic.library.loadError')}>
+        {library.data && <ModelLibrary library={library.data} refresh={refresh} />}
       </AsyncContent>
     </section>
   );

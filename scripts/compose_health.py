@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -361,6 +361,10 @@ def validate_ghcr_environment(configuration: Mapping[str, Any], name: str = "ghc
                 elif str(source.get("path", "")).endswith(".example"):
                     errors.append(f"local:{service}: no debe cargar plantillas como configuración")
         for key, value in (item.get("environment") or {}).items():
+            if (name, service, key, value) == (
+                "local", "semantic-service", "SEMANTIC_MODEL_OPTIONAL", "true",
+            ):
+                continue
             if not isinstance(value, str) or not re.fullmatch(r"\$\{[A-Z0-9_]+:?\?\}", value):
                 errors.append(f"{name}:{service}:{key}: debe exigir una variable del .env raíz")
     return errors
@@ -415,7 +419,20 @@ def runtime_status(compose_file: Path, env_file: Path) -> dict[str, ServiceStatu
     result = run_command(
         compose_command(compose_file, env_file, ("ps", "--all", "--format", "json"))
     )
-    return parse_ps_output(result.stdout)
+    statuses = parse_ps_output(result.stdout)
+    semantic = statuses.get("semantic-service")
+    if compose_file == COMPOSE_FILES["local"] and semantic and semantic.health == "healthy":
+        probe = run_command(
+            compose_command(compose_file, env_file, (
+                "exec", "-T", "semantic-service", "python", "-c",
+                "import urllib.request; urllib.request.urlopen("
+                "'http://127.0.0.1:8000/semantic/health/ready?require_model=true', timeout=3).close()",
+            )),
+            check=False,
+        )
+        if probe.returncode != 0:
+            statuses["semantic-service"] = replace(semantic, health="unhealthy")
+    return statuses
 
 
 def service_readiness(service: str, statuses: Mapping[str, ServiceStatus]) -> str:

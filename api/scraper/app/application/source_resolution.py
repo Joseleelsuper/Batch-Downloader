@@ -41,16 +41,8 @@ from app.schemas.internal import (
     InternalSourceSize,
 )
 from app.schemas.linux_install import default_profile
-from app.scraper.candidates import (
-    InstallerCandidate,
-    infer_operating_system,
-    is_github_release_asset,
-)
+from app.scraper.candidates import InstallerCandidate, is_github_release_asset
 from app.scraper.github_asset_urls import recover_github_asset_url, stable_installer_url
-from app.scraper.installer_policy import (
-    infer_validated_operating_system,
-    known_official_candidates_for_package,
-)
 from app.scraper.linux_install import bundled_signature
 from app.scraper.manual_installer import reveal_manual_installer_inputs
 from app.scraper.safe_http import SafeHttpError, probe_public_resource_size
@@ -391,56 +383,17 @@ async def _manual_github_source_url(
 
 
 async def _validate_revalidation_candidate(
-    resolved: ResolvedSource,
     candidate: InstallerCandidate,
     settings: Settings,
-    session: AsyncSession,
-) -> tuple[InstallerCandidate, ValidationResult]:
-    """Comprueba el candidato y busca una recuperación oficial conocida si falla la red o no se
-    obtiene HTTPS validado.
-    Si ninguna vía ofrece resultado por un fallo temporal, confirma la sesión y propaga el
-    aplazamiento.
-
-    Args:
-        resolved: Resolución persistida cuyo instalador y fuente se comprueban.
-        candidate: URL candidata con procedencia, etiqueta y contexto de navegación.
-        settings: Configuración de red, límites de comprobación y secreto de las URL.
-        session: Sesión del caso de uso; las confirmaciones liberan los bloqueos y persisten
-            la revalidación.
-
-    Returns:
-        candidato finalmente utilizado y resultado técnico, que todavía puede ser un rechazo
-            definitivo.
-
-    Raises:
-        SourceRevalidationTransientError: Si no hay resultado utilizable tras el fallo de red
-            y el respaldo oficial.
-    """
-    validation_error: httpx.RequestError | None = None
+) -> ValidationResult:
+    """Valida la URL de la resolución solicitada y aplaza la descarga ante fallos de red."""
     try:
-        result = await DownloadValidator(settings).validate(candidate)
+        return await DownloadValidator(settings).validate(candidate)
     except httpx.RequestError as exc:
-        validation_error = exc
-        result = None
-
-    if result is None or not _is_verified_https_result(result, candidate.url):
-        official = (None if stable_installer_url(candidate.url, "invalid") == candidate.url
-                    else await _validate_known_official_recovery(resolved, settings))
-        if official is not None:
-            candidate, result = official
-        elif validation_error is not None:
-            await session.commit()
-            raise SourceRevalidationTransientError(
-                "source_revalidation_transient",
-                "timeout" if isinstance(validation_error, httpx.TimeoutException)
-                else "network_error",
-            ) from validation_error
-
-    if result is None:
-        await session.commit()
-        raise SourceRevalidationTransientError("source_revalidation_transient")
-
-    return candidate, result
+        raise SourceRevalidationTransientError(
+            "source_revalidation_transient",
+            "timeout" if isinstance(exc, httpx.TimeoutException) else "network_error",
+        ) from exc
 
 
 async def _revalidate_expired_source(
@@ -512,12 +465,7 @@ async def _revalidate_expired_source(
     )
     revision = _revalidation_revision(resolved)
     await session.commit()
-    candidate, result = await _validate_revalidation_candidate(
-        resolved,
-        candidate,
-        settings,
-        session,
-    )
+    result = await _validate_revalidation_candidate(candidate, settings)
     locked = await catalog.get_resolved_source_by_ref_for_update(str(resolved.id))
     if locked is None or _revalidation_revision(locked) != revision:
         await session.commit()
@@ -573,8 +521,7 @@ async def _accept_revalidation(
 ) -> str:
     """Actualiza en la misma resolución la URL protegida y metadatos comprobados, renueva su
     vigencia 24 horas y confirma la sesión.
-    Conserva los enlaces de release GitHub frente a su CDN temporal. Una recuperación
-    oficial conocida se marca directa y reciente; la fuente padre recupera validación válida.
+    Conserva los enlaces de release GitHub frente a su CDN temporal.
 
     Args:
         resolved: Resolución persistida cuyo instalador y fuente se comprueban.
@@ -602,11 +549,6 @@ async def _accept_revalidation(
     )
     resolved.validation_status = ValidationStatus.VALID.value
     resolved.expires_at = utc_after(hours=24)
-    if candidate.source == "official_known_endpoint":
-        resolved.status = ResolutionStatus.DIRECT.value
-        resolved.release_rank = 0
-        resolved.is_latest = True
-        resolved.version_status = "latest"
     resolved.source.resolution_status = resolved.status
     resolved.source.validation_status = ValidationStatus.VALID.value
     metadata["candidate_source"] = candidate.source
@@ -623,63 +565,6 @@ async def _accept_revalidation(
     resolved.metadata_json = metadata
     await session.commit()
     return catalog_url
-
-
-def _is_verified_https_result(result: ValidationResult, candidate_url: str) -> bool:
-    """Exige éxito, confianza de validación binaria y esquema HTTPS en el destino final o URL
-    inicial.
-
-    Args:
-        result: Resultado técnico de validar el candidato.
-        candidate_url: URL inicial usada si la comprobación no devuelve un destino final.
-
-    Returns:
-        True si el resultado permite entregar esa URL al worker.
-    """
-    final_url = result.final_url or candidate_url
-    return (
-        result.ok
-        and result.confidence == ValidationConfidence.VALIDATED
-        and urlparse(final_url).scheme == "https"
-    )
-
-
-async def _validate_known_official_recovery(
-    resolved: ResolvedSource,
-    settings: Settings,
-) -> tuple[InstallerCandidate, ValidationResult] | None:
-    """Recorre en orden los candidatos oficiales conocidos de la aplicación y exige plataforma
-    compatible antes y después de validar.
-    Descarta errores de petición y continúa con el siguiente candidato.
-
-    Args:
-        resolved: Resolución persistida cuyo instalador y fuente se comprueban.
-        settings: Configuración de red, límites de comprobación y secreto de las URL.
-
-    Returns:
-        primer candidato HTTPS verificado con su resultado, o None.
-    """
-    source = resolved.source
-    app = source.software_app if source is not None else None
-    if app is None:
-        return None
-    candidates = known_official_candidates_for_package(
-        app.winstall_id,
-        app.latest_version,
-    )
-    for candidate in candidates:
-        if infer_operating_system(candidate) != source.operating_system:
-            continue
-        try:
-            result = await DownloadValidator(settings).validate(candidate)
-        except httpx.RequestError:
-            continue
-        if not _is_verified_https_result(result, candidate.url):
-            continue
-        if infer_validated_operating_system(candidate, result) != source.operating_system:
-            continue
-        return candidate, result
-    return None
 
 
 async def _invalidate_unusable_source(
