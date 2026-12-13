@@ -22,14 +22,12 @@ from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
 from app.core.url_protector import UrlProtector
-from app.db.enums import ResolutionStatus, ScrapeScope, ValidationStatus
+from app.db.enums import ScrapeScope
 from app.db.models import ScrapeRun
 from app.db.session import AsyncSessionLocal
 from app.repositories.catalog import CatalogRepository
 from app.repositories.catalog_projection import CatalogProjectionRepository
-from app.repositories.catalog_rules import ResolvedSourceCreate
 from app.repositories.heartbeat import WorkerHeartbeatRepository
-from app.repositories.logs import ResolverLogRepository
 from app.repositories.pipeline import (
     QUEUE_FILTER_SCRAPER,
     QUEUE_SCRAPER_SO_FILTER,
@@ -40,26 +38,16 @@ from app.repositories.pipeline import (
 )
 from app.repositories.retention import RetentionRepository
 from app.repositories.runs import RUN_LOCK_STALE_MINUTES, ScrapeRunRepository
-from app.scraper.candidates import extract_version, infer_architecture, registered_domain
 from app.scraper.catalog_fetcher import CatalogFetcher
 from app.scraper.content_workers import (
     DescriptorWorker,
     SOFilterWorker,
     enqueue_so_filter_for_app,
 )
-from app.scraper.github_asset_urls import stable_installer_url
-from app.scraper.installer_policy import (
-    ValidInstaller,
-    infer_validated_operating_system,
-    known_official_candidates,
-    resolved_metadata,
-)
 from app.scraper.manual_installer import ManualInstallerWorker
 from app.scraper.pipeline_runtime import is_transient_mysql_lock_error
 from app.scraper.pipeline_support import safe_run_failure_summary
-from app.scraper.validator import DownloadValidator
 from app.scraper.website_discovery import WebsiteAppDiscoveryWorker
-from app.scraper.winstall import WinstallClient
 
 logger = get_logger(__name__)
 
@@ -642,100 +630,8 @@ async def maintain_catalog_projection(*, repair: bool) -> None:
         raise RuntimeError("catalog_projection_inconsistent")
 
 
-async def repair_known_apps() -> None:
-    """Valida endpoints oficiales conocidos de Epic e Itch y actualiza sus fuentes directas."""
-    settings = get_settings()
-    repaired = 0
-    async with WinstallClient(settings) as winstall:
-        for package_id in ("EpicGames.EpicGamesLauncher", "ItchIo.Itch"):
-            app = await winstall.get_app(package_id)
-            candidates = known_official_candidates(app)
-            if not candidates:
-                continue
-            async with AsyncSessionLocal() as session:
-                catalog = CatalogRepository(session, UrlProtector(settings.url_protection_secret))
-                logs = ResolverLogRepository(session)
-                software_app = await catalog.winstall.upsert_winstall_app(app)
-                validator = DownloadValidator(settings)
-                for candidate in candidates:
-                    result = await validator.validate(candidate)
-                    if not result.ok:
-                        await logs.add(
-                            phase="known_official",
-                            status="rejected",
-                            safe_metadata={
-                                "winstall_id": app.package_id,
-                                "reason": result.reason,
-                                "domain": registered_domain(candidate.url),
-                            },
-                        )
-                        continue
-                    operating_system = infer_validated_operating_system(candidate, result)
-                    if not operating_system:
-                        continue
-                    source = await catalog.sources.ensure_download_source(
-                        software_app_id=software_app.id,
-                        app=app,
-                        operating_system=operating_system,
-                        architecture=infer_architecture(candidate),
-                        initial_url=app.homepage,
-                    )
-                    await catalog.sources.expire_valid_resolved_sources(source.id)
-                    installer = ValidInstaller(
-                        candidate=candidate,
-                        result=result,
-                        status=ResolutionStatus.DIRECT,
-                        operating_system=operating_system,
-                        architecture=infer_architecture(candidate),
-                        version=extract_version(candidate) or app.latest_version,
-                    )
-                    await catalog.sources.save_resolved_source(
-                        ResolvedSourceCreate(
-                            source_id=source.id,
-                            url=stable_installer_url(candidate.url, result.final_url),
-                            final_domain=result.final_domain
-                            or registered_domain(result.final_url or candidate.url)
-                            or "",
-                            filename=result.filename,
-                            extension=result.extension,
-                            content_type=result.content_type,
-                            size_bytes=result.size_bytes,
-                            version=installer.version,
-                            score=max(candidate.score, 250),
-                            status=ResolutionStatus.DIRECT,
-                            validation_status=ValidationStatus.VALID,
-                            release_rank=0,
-                            is_latest=True,
-                            version_status="latest",
-                            metadata=resolved_metadata(installer, True),
-                        )
-                    )
-                    await logs.add(
-                        phase="known_official",
-                        status="direct",
-                        download_source_id=source.id,
-                        safe_metadata={
-                            "winstall_id": app.package_id,
-                            "domain": result.final_domain,
-                            "extension": result.extension,
-                        },
-                    )
-                    repaired += 1
-                await session.commit()
-    logger.info("known_apps_repair_finished", repaired=repaired)
-
-
 async def run_startup_scrape() -> None:
-    """Intenta reparación de aplicaciones conocidas, recupera runs anteriores y encola un
-    scraping incremental.
-    """
-    try:
-        await repair_known_apps()
-    except Exception as exc:
-        logger.warning(
-            "startup_known_apps_repair_failed",
-            error=exc.__class__.__name__,
-        )
+    """Recupera ejecuciones anteriores y encola un scraping incremental."""
     recovered = await recover_scheduler_runs()
     if recovered:
         logger.warning("scrape_running_locks_recovered", recovered=recovered)
@@ -893,7 +789,6 @@ def main() -> None:
             "scheduler",
             "repair-platforms",
             "repair-source-statuses",
-            "repair-known-apps",
             "catalog-projection-check",
             "catalog-projection-repair",
         ),
@@ -905,8 +800,6 @@ def main() -> None:
         asyncio.run(repair_platforms())
     elif args.command == "repair-source-statuses":
         asyncio.run(repair_source_statuses())
-    elif args.command == "repair-known-apps":
-        asyncio.run(repair_known_apps())
     elif args.command == "catalog-projection-check":
         asyncio.run(maintain_catalog_projection(repair=False))
     elif args.command == "catalog-projection-repair":

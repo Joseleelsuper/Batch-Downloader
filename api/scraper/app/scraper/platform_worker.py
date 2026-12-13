@@ -63,12 +63,9 @@ from app.scraper.installer_policy import (
     is_catalog_publishable_installer,
     is_download_landing_page,
     is_windows_winstall_archive,
-    known_official_candidates,
     persisted_installer_app_compatibility_reason,
     rank_installers,
     resolved_metadata,
-    should_collect_official_installers,
-    use_only_known_official_candidates,
     validated_installer_version,
     validated_installers_cover_latest_version,
 )
@@ -331,12 +328,7 @@ class PlatformScraperWorker:
         )
         filter_info = payload.get("filter") or {}
         try:
-            if should_collect_official_installers(
-                app,
-                official_url,
-                use_official=bool(filter_info.get("use_official")),
-                fallback=fallback,
-            ):
+            if official_url and filter_info.get("use_official"):
                 await set_current(
                     self.settings,
                     runtime.run_id,
@@ -353,7 +345,7 @@ class PlatformScraperWorker:
                         direct_candidates = await self._collect_official_candidates(
                             runtime,
                             app,
-                            official_url or app.homepage or known_official_candidates(app)[0].url,
+                            official_url,
                         )
                 except TimeoutError:
                     logger.warning(
@@ -615,14 +607,10 @@ class PlatformScraperWorker:
         Returns:
             candidatos directos.
         """
-        known_candidates = known_official_candidates(app)
-        if use_only_known_official_candidates(app, known_candidates):
-            return known_candidates
         strategy = self.candidate_resolvers.find(official_url)
         if strategy is None:
-            return known_candidates
-        collected = await strategy.collect(runtime, app, official_url)
-        return dedupe_candidates([*known_candidates, *collected])
+            return []
+        return dedupe_candidates(await strategy.collect(runtime, app, official_url))
 
     async def _collect_github_official_candidates(
         self,

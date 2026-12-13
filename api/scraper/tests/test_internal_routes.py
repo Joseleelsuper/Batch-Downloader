@@ -1701,74 +1701,33 @@ async def test_resolution_reports_transport_failure_without_exception_text(
 
 
 @pytest.mark.asyncio
-async def test_internal_resolution_recovers_itch_from_official_windows_endpoint(
-    internal_api: InternalApiFixture,
-    monkeypatch,
+async def test_revalidation_does_not_substitute_a_package_specific_url(
+    internal_api: InternalApiFixture, monkeypatch,
 ) -> None:
-    """Comprueba el escenario `internal_resolution_recovers_itch_from_official_windows_endpoint`.
-
-    Args:
-        internal_api (InternalApiFixture): Valor de `internal_api` utilizado por la operación.
-        monkeypatch (Any): Utilidad de pytest para sustituir dependencias durante la prueba.
-    """
+    """La revalidación aplaza la descarga sin probar otra URL por el ID de la aplicación."""
     app, resolved, stale_url = await internal_api.add_source(
-        confidence="validated",
-        expires_in_hours=-1,
+        confidence="validated", expires_in_hours=-1,
     )
     app.winstall_id = "ItchIo.Itch"
-    app.latest_version = "26.5.0"
-    official_endpoint = "https://itch.io/app/download?platform=windows"
-    current_url = "https://cdn.example.test/itch-setup.exe"
-    validation_urls: list[str] = []
     await internal_api.session.commit()
+    validation_urls = []
 
     async def validate(_validator, candidate):
-        """Prepara el recurso
-        `test_internal_resolution_recovers_itch_from_official_windows_endpoint.validate` usado
-        por las pruebas para aislar el escenario `test internal resolution recovers itch from
-        official windows endpoint.validate` y conservar sus datos de entrada.
-
-        Args:
-            _validator: Entrada `_validator` del escenario que se mantiene estable para la
-                prueba.
-            candidate: Entrada `candidate` del escenario que se mantiene estable para la
-                prueba.
-        """
         validation_urls.append(candidate.url)
-        if candidate.url == stale_url:
-            return ValidationResult(
-                ok=True,
-                url=candidate.url,
-                final_url=candidate.url,
-                confidence=ValidationConfidence.ATTESTED,
-            )
-        assert candidate.url == official_endpoint
         return ValidationResult(
-            ok=True,
-            url=candidate.url,
-            final_url=current_url,
-            final_domain="example.test",
-            filename="itch-setup.exe",
-            extension=".exe",
-            content_type="application/octet-stream",
-            size_bytes=18_678_744,
-            confidence=ValidationConfidence.VALIDATED,
+            ok=True, url=candidate.url, final_url=candidate.url,
+            confidence=ValidationConfidence.ATTESTED,
         )
 
     monkeypatch.setattr("app.application.source_resolution.DownloadValidator.validate", validate)
-
     response = await internal_api.client.get(
         f"/internal/v1/sources/{resolved.id}/resolution",
         headers={INTERNAL_SERVICE_TOKEN_HEADER: INTERNAL_TOKEN},
     )
 
-    assert response.status_code == 200
-    assert response.json()["url"] == current_url
-    assert response.json()["expectedFilename"] == "itch-setup.exe"
-    assert response.json()["expectedSizeBytes"] == 18_678_744
-    assert validation_urls == [stale_url, official_endpoint]
-    assert resolved.metadata_json["candidate_source"] == "official_known_endpoint"
-    assert resolved.is_latest is True
+    assert validation_urls == [stale_url]
+    assert response.status_code == 503
+    assert response.json()["detail"]["reasonCode"] == "source_not_verified"
     assert stale_url not in response.text
 
 

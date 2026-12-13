@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timedelta
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -70,66 +71,26 @@ async def test_paused_or_stopping_queries_active_control_and_returns_its_state(
 
 
 @pytest.mark.asyncio
-async def test_startup_scrape_repairs_known_apps_before_catalog(monkeypatch) -> None:
-    """Comprueba el escenario `startup_scrape_repairs_known_apps_before_catalog`.
-
-    Args:
-        monkeypatch (Any): Utilidad de pytest para sustituir dependencias durante la prueba.
-    """
-    calls: list[object] = []
-
-    async def repair() -> None:
-        """Prepara el recurso `test_startup_scrape_repairs_known_apps_before_catalog.repair`
-        usado por las pruebas para aislar el escenario `test startup scrape repairs known apps
-        before catalog.repair` y conservar sus datos de entrada.
-        """
-        calls.append("repair")
+async def test_startup_scrape_recovers_runs_and_enqueues_incremental(monkeypatch) -> None:
+    """El arranque delega el acceso al catálogo en la ejecución incremental."""
+    calls = []
+    get_app = AsyncMock(side_effect=AssertionError("unexpected startup request"))
 
     async def recover() -> int:
+        calls.append("recover")
         return 0
 
     async def enqueue(scope, *, created_by: str) -> None:
         calls.append(("enqueue", scope.value, created_by))
 
-    monkeypatch.setattr(worker, "repair_known_apps", repair)
+    monkeypatch.setattr("app.scraper.winstall.WinstallClient.get_app", get_app)
     monkeypatch.setattr(worker, "recover_scheduler_runs", recover)
     monkeypatch.setattr(worker, "enqueue_scrape_request", enqueue)
 
     await worker.run_startup_scrape()
 
-    assert calls == ["repair", ("enqueue", "incremental", "scheduler:startup")]
-
-
-@pytest.mark.asyncio
-async def test_startup_scrape_continues_when_known_app_repair_fails(monkeypatch) -> None:
-    """Comprueba el escenario `startup_scrape_continues_when_known_app_repair_fails`.
-
-    Args:
-        monkeypatch (Any): Utilidad de pytest para sustituir dependencias durante la prueba.
-    """
-    calls: list[object] = []
-
-    async def repair() -> None:
-        """Prepara el recurso `test_startup_scrape_continues_when_known_app_repair_fails.repair`
-        usado por las pruebas para aislar el escenario `test startup scrape continues when
-        known app repair fails.repair` y conservar sus datos de entrada.
-        """
-        calls.append("repair")
-        raise RuntimeError("temporary provider failure")
-
-    async def recover() -> int:
-        return 0
-
-    async def enqueue(scope, *, created_by: str) -> None:
-        calls.append(("enqueue", scope.value, created_by))
-
-    monkeypatch.setattr(worker, "repair_known_apps", repair)
-    monkeypatch.setattr(worker, "recover_scheduler_runs", recover)
-    monkeypatch.setattr(worker, "enqueue_scrape_request", enqueue)
-
-    await worker.run_startup_scrape()
-
-    assert calls == ["repair", ("enqueue", "incremental", "scheduler:startup")]
+    get_app.assert_not_awaited()
+    assert calls == ["recover", ("enqueue", "incremental", "scheduler:startup")]
 
 
 @pytest.mark.asyncio

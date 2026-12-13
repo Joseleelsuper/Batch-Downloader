@@ -2,6 +2,7 @@
 
 import asyncio
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID, uuid4
 
 import httpx
@@ -20,7 +21,7 @@ from app.core.config import Settings
 from app.core.time import utc_now
 from app.db.enums import ResolutionStatus, ScrapeScope
 from app.scraper import pipeline_support
-from app.scraper.candidates import InstallerCandidate, infer_operating_system
+from app.scraper.candidates import InstallerCandidate
 from app.scraper.catalog_fetcher import CatalogFetcher
 from app.scraper.filter_worker import FilterWorker
 from app.scraper.installer_policy import (
@@ -33,12 +34,8 @@ from app.scraper.installer_policy import (
     is_actionable_installer_candidate,
     is_catalog_publishable_installer,
     is_windows_winstall_archive,
-    known_official_candidates,
     persisted_installer_app_compatibility_reason,
     rank_installers,
-    should_collect_official_installers,
-    use_only_known_official_candidates,
-    use_winstall_fallback_only,
     validated_installer_version,
     validated_installers_cover_latest_version,
     winstall_parent_index_url,
@@ -966,86 +963,58 @@ async def test_platform_worker_resolves_sourceforge_signed_url_with_playwright(
     assert catalog_url_for_installer(installer) == stable.url
 
 
-def test_epic_games_launcher_has_known_official_candidate() -> None:
-    """Comprueba el escenario `epic_games_launcher_has_known_official_candidate`."""
-    app = SimpleNamespace(package_id="EpicGames.EpicGamesLauncher")
-
-    candidates = known_official_candidates(app)
-
-    assert candidates[0].source == "official_known_endpoint"
-    assert candidates[0].url.endswith("EpicGamesLauncherInstaller.exe")
-
-
-def test_itch_has_known_official_cross_platform_installers() -> None:
-    """Comprueba el escenario `itch_has_known_official_cross_platform_installers`."""
-    app = SimpleNamespace(package_id="ItchIo.Itch")
-
-    candidates = known_official_candidates(app)
-
-    assert [candidate.url for candidate in candidates] == [
-        "https://itch.io/app/download?platform=windows",
-        "https://itch.io/app/download?platform=osx",
-        "https://itch.io/app/download?platform=linux",
-    ]
-    assert [infer_operating_system(candidate) for candidate in candidates] == [
-        "windows",
-        "macos",
-        "linux",
-    ]
-    assert all(candidate.asset_kind == "installer" for candidate in candidates)
-    assert use_only_known_official_candidates(app, candidates)
-
-
-def test_115_browser_has_known_cross_platform_official_candidates() -> None:
-    """Comprueba el escenario `115_browser_has_known_cross_platform_official_candidates`."""
-    app = SimpleNamespace(package_id="115.115Chrome", latest_version="36.0.0")
-
-    candidates = known_official_candidates(app)
-
-    urls = {candidate.url for candidate in candidates}
-    assert "https://down.115.com/client/win/115br_v36.0.0_x64.exe" in urls
-    assert "https://down.115.com/client/mac/115br_v36.0.0_arm64.dmg" in urls
-    assert "https://down.115.com/client/115pc/lin/115br_v36.0.0.deb" in urls
-    assert use_only_known_official_candidates(app, candidates)
-
-
-def test_123pan_has_versioned_official_windows_installer() -> None:
-    """Comprueba el escenario `123pan_has_versioned_official_windows_installer`."""
-    app = SimpleNamespace(package_id="123.123pan", latest_version="3.2.0.0")
-
-    candidates = known_official_candidates(app)
-
-    assert [candidate.url for candidate in candidates] == [
-        "https://app.123957.com/pc-pro/windows/320/123pan_3.2.0.exe"
-    ]
-    assert use_only_known_official_candidates(app, candidates)
-
-
-def test_known_official_endpoint_bypasses_an_unavailable_marketing_page() -> None:
-    """Comprueba el escenario `known_official_endpoint_bypasses_an_unavailable_marketing_page`."""
-    app = SimpleNamespace(package_id="123.123pan", latest_version="3.2.0")
-
-    assert should_collect_official_installers(
-        app,
-        "https://www.123pan.com/",
-        use_official=False,
-        fallback=[],
+@pytest.mark.asyncio
+@pytest.mark.parametrize("package_id", [
+    "EpicGames.EpicGamesLauncher", "ItchIo.Itch", "115.115Chrome", "123.123pan",
+    "360.360DocProtect", "360.360SE", "360.360Zip", "3TSoftwareLabs.Studio3T", "86Box.86BoxManager",
+])
+@pytest.mark.parametrize("use_official", [True, False])
+async def test_platform_worker_uses_filter_and_winstall_for_every_package(
+    monkeypatch, package_id, use_official,
+) -> None:
+    """La identidad del paquete no puede añadir enlaces ni sustituir la decisión del filtro."""
+    homepage = "https://example.test/"
+    fallback = "https://example.test/from-winstall.exe"
+    official = InstallerCandidate(url="https://example.test/from-html.exe", source="href")
+    item = SimpleNamespace(package_id=package_id, payload_json={
+        "app": {
+            "_id": package_id, "homepage": homepage, "latestVersion": "1.0.0",
+            "versions": [{"version": "1.0.0", "installers": [fallback]}],
+        },
+        "filter": {"use_official": use_official},
+    })
+    app = SimpleNamespace(
+        id=uuid4(), winstall_id=package_id, official_url=homepage, icon_url=None,
+        catalog_status="available",
     )
+    catalog = MagicMock()
+    catalog.winstall.upsert_winstall_app_with_created = AsyncMock(return_value=(app, False))
+    catalog.winstall.upsert_winstall_app = AsyncMock(return_value=app)
+    session = MagicMock(commit=AsyncMock(), flush=AsyncMock(), refresh=AsyncMock())
+    session.__aenter__.return_value = session
+    monkeypatch.setattr(platform_worker, "async_session_local", lambda: lambda: session)
+    monkeypatch.setattr(platform_worker, "CatalogRepository", lambda *_args: catalog)
+    monkeypatch.setattr(platform_worker, "set_current", AsyncMock())
+    collect = AsyncMock(return_value=[official])
+    monkeypatch.setattr(PlatformScraperWorker, "_collect_html_official_candidates", collect)
+    worker = PlatformScraperWorker(Settings())
+    monkeypatch.setattr(worker, "_enrich_missing_icon", AsyncMock())
+    monkeypatch.setattr(
+        worker, "_expire_incompatible_published_installers", AsyncMock(return_value=0)
+    )
+    monkeypatch.setattr(worker, "_refresh_missing_candidates", AsyncMock(return_value=[]))
+    groups = {}
 
+    async def validate(_app, candidates, status, **_kwargs):
+        groups[status] = [candidate.url for candidate in candidates]
+        return [], platform_worker.CandidateValidationDiagnostics()
 
-def test_known_heavy_pages_can_use_winstall_fallback_only() -> None:
-    """Comprueba el escenario `known_heavy_pages_can_use_winstall_fallback_only`."""
-    app = SimpleNamespace(package_id="360.360SE")
-    fallback = [
-        InstallerCandidate(
-            url="https://down.360safe.com/se/360se16.1.2000.64.exe",
-            source="winstall_page",
-            asset_kind="winstall_download",
-        )
-    ]
+    monkeypatch.setattr(worker, "_validate_candidate_group", validate)
+    await worker._scrape_item(SimpleNamespace(run_id=uuid4()), item)
 
-    assert use_winstall_fallback_only(app, fallback)
-    assert not use_winstall_fallback_only(app, [])
+    assert groups[ResolutionStatus.FALLBACK] == [fallback]
+    assert groups[ResolutionStatus.DIRECT] == ([official.url] if use_official else [])
+    assert collect.await_count == int(use_official)
 
 
 def test_javascript_download_control_does_not_suppress_browser_fallback() -> None:
