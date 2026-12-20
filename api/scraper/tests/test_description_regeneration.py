@@ -46,13 +46,13 @@ async def description_database():
 
 @pytest.mark.asyncio
 @respx.mock
-async def test_descriptor_waits_for_first_available_model_without_failing_the_queue(
+async def test_descriptor_waits_for_openai_without_failing_the_queue(
     description_database, monkeypatch,
 ) -> None:
     session, factory, app = description_database
     monkeypatch.setattr("app.db.session.AsyncSessionLocal", factory)
     worker = DescriptorWorker(Settings(
-        _env_file=None, llm_openai_api_key="test", llm_deepseek_api_key="test",
+        _env_file=None, llm_openai_api_key="test",
     ))
     worker.llm.rate_limiter = AsyncMock()
     now = 0
@@ -70,9 +70,6 @@ async def test_descriptor_waits_for_first_available_model_without_failing_the_qu
                 '{"long_description_es":"Texto nuevo","long_description_en":"New English"}'}]},
         ]}),
     ])
-    respx.post("https://api.deepseek.com/chat/completions").mock(
-        return_value=httpx.Response(402),
-    )
     earliest = utc_now() + timedelta(seconds=60)
     assert not await worker.process_one()
     await session.refresh(item)
@@ -86,7 +83,7 @@ async def test_descriptor_waits_for_first_available_model_without_failing_the_qu
     assert not await worker.process_one()
     await session.refresh(item)
     assert item.attempts == 1
-    assert len(respx.calls) == 2
+    assert len(respx.calls) == 1
     now = 60
     assert await worker.process_one()
     await session.refresh(item)
@@ -95,7 +92,7 @@ async def test_descriptor_waits_for_first_available_model_without_failing_the_qu
     assert app.long_description == "Texto nuevo"
     assert app.long_description_en == "New English"
     assert app.long_description_source == "openai"
-    assert len(respx.calls) == 3
+    assert len(respx.calls) == 2
 
 
 @pytest.mark.asyncio

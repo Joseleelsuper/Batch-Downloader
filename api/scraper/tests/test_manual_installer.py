@@ -200,13 +200,13 @@ def test_suggested_version_only_advances_a_deterministic_version() -> None:
 def test_description_provenance_distinguishes_generated_and_manual_content() -> None:
     """Comprueba el escenario `description_provenance_distinguishes_generated_and_manual_content`.
     """
-    ai_state = {"provider": "groq", "model": "model-test"}
+    ai_state = {"provider": "openai", "model": "model-test"}
 
     assert description_provenance(
         "Descripción generada",
         "Descripción  generada",
         ai_state,
-    ) == ("completed", "groq", "model-test")
+    ) == ("completed", "openai", "model-test")
     assert description_provenance(
         "Descripción revisada por el administrador",
         "Descripción generada",

@@ -15,11 +15,6 @@ class LLMProviderName(StrEnum):
     """Identifica los proveedores soportados por el servicio de descripciones."""
     OPENAI = "openai"
 
-    GROQ = "groq"
-
-    DEEPSEEK = "deepseek"
-
-
 
 @dataclass(frozen=True)
 class LLMProviderConfig:
@@ -187,7 +182,7 @@ class LLMGenerationError(Exception):
         retryable: bool = False,
         cooldown_seconds: float | None = None,
     ) -> None:
-        """Conserva el contexto de un fallo LLM para la política de fallback.
+        """Conserva el contexto de un fallo LLM para la política de reintentos.
 
         Args:
             reason: Código de error o causa del cooldown.
@@ -218,25 +213,6 @@ TRANSIENT_HTTP_STATUSES = frozenset({408, 425, 429, 500, 502, 503, 504})
 
 _DURATION_TOKEN = re.compile(r"(?P<amount>\d+(?:\.\d+)?)(?P<unit>ms|s|m|h|d)", re.I)
 
-
-
-def unique_model_ids(primary: str, fallbacks: tuple[str | StrEnum, ...]) -> tuple[str, ...]:
-    """Combina modelo principal y fallbacks eliminando vacíos y duplicados.
-
-    Args:
-        primary: Modelo principal configurado.
-        fallbacks: Modelos alternativos configurados.
-
-    Returns:
-        tupla de IDs en orden.
-    """
-
-    models: list[str] = []
-    for value in (primary, *fallbacks):
-        model = str(value).strip()
-        if model and model not in models:
-            models.append(model)
-    return tuple(models)
 
 
 def cooldown_from_headers(
