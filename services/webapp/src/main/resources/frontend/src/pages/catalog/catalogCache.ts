@@ -1,6 +1,7 @@
 import {
   fetchApps
 } from '../../api/catalogApps';
+import { semanticUnavailable } from '../../api/semanticSearch';
 import {
   catalogFiltersToSearchParams, type CatalogFilterState
 } from '../../catalogFilters';
@@ -34,6 +35,7 @@ export function cachedPage(key: string): CatalogResponse | null {
 }
 
 export function cachePage(key: string, response: CatalogResponse) {
+  if (semanticUnavailable(response)) return;
   pageCache.set(key, { response, loadedAt: Date.now() });
   if (pageCache.size > 40) pageCache.delete(pageCache.keys().next().value!);
 }

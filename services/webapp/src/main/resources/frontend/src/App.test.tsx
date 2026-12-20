@@ -323,6 +323,19 @@ describe('catalog workspace', () => {
     })).not.toBeInTheDocument();
   });
 
+  it('recupera la búsqueda semántica tras una indisponibilidad transitoria', async () => {
+    const page = { data: [], page: 1, pageSize: 12, total: 0, requestedMode: 'semantic' as const };
+    vi.mocked(catalogAppsApi.fetchApps)
+      .mockResolvedValueOnce({ ...page, appliedMode: 'lexical', degradedReason: 'semantic_service_unavailable' })
+      .mockResolvedValueOnce({ ...page, appliedMode: 'semantic' });
+
+    render(<MemoryRouter initialEntries={['/catalog?searchMode=semantic&query=editor']}><App /></MemoryRouter>);
+
+    expect(await screen.findByText('No hay aplicaciones que coincidan con la búsqueda.')).toBeInTheDocument();
+    expect(catalogAppsApi.fetchApps).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/no está disponible temporalmente/)).not.toBeInTheDocument();
+  });
+
   it('shows a brief notice when a semantic request degrades as a whole', async () => {
     vi.mocked(catalogAppsApi.fetchApps).mockResolvedValue({
       data: [],
@@ -344,6 +357,7 @@ describe('catalog workspace', () => {
       'La búsqueda semántica no está disponible temporalmente; se muestran resultados literales.',
     )).toBeInTheDocument();
     expect(window.localStorage.getItem('catalog.search.mode')).toBeNull();
+    expect(catalogAppsApi.fetchApps).toHaveBeenCalledTimes(2);
   });
 
   it('explains when semantic search falls back because the query is too short', async () => {
@@ -366,6 +380,7 @@ describe('catalog workspace', () => {
     expect(await screen.findByText(
       'La búsqueda semántica necesita una consulta más descriptiva; se muestran resultados literales.',
     )).toBeInTheDocument();
+    expect(catalogAppsApi.fetchApps).toHaveBeenCalledTimes(1);
   });
 
   it('restores the saved catalog status when the URL does not choose one', async () => {

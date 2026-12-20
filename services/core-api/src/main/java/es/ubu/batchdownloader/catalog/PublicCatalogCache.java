@@ -70,7 +70,17 @@ class PublicCatalogCache {
         String key = namespace + '|' + version(versionSupplier) + '|'
                 + arguments.stream().map(PublicCatalogCache::normalize)
                         .reduce("", (left, right) -> left + '\u001f' + right);
-        return (T) responses.get(key, ignored -> Objects.requireNonNull(loader.get()));
+        T result = (T) responses.get(key, ignored -> Objects.requireNonNull(loader.get()));
+        String reason = switch (result) {
+            case CatalogDtos.AppSearchResponse page -> page.degradedReason();
+            case CatalogDtos.CatalogFacetsResponse facets -> facets.degradedReason();
+            default -> null;
+        };
+        if ("semantic_service_unavailable".equals(reason) || "semantic_index_unavailable".equals(reason)) {
+            // No bloquear la recuperación de la consulta hasta que caduque la respuesta literal.
+            responses.asMap().remove(key, result);
+        }
+        return result;
     }
 
     /**
