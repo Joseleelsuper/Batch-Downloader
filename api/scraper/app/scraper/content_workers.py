@@ -184,6 +184,8 @@ class DescriptorWorker:
         if not self.llm.has_provider():
             logger.warning("descriptor_process_one_skipped", reason="llm_provider_not_configured")
             return False
+        if self.llm.cooldown_remaining():
+            return False
         item = await claim_item(self.settings, QUEUE_SO_FILTER_DESCRIPTOR, self.worker_id)
         if item is None:
             return False
@@ -197,7 +199,7 @@ class DescriptorWorker:
             runtime: Estado compartido del pipeline.
         """
         while not runtime.stop_event.is_set():
-            if not await runtime.before_next_item():
+            if not await runtime.before_next_item() or self.llm.cooldown_remaining():
                 break
             if not await runtime.reserve_descriptor_attempt():
                 logger.info("descriptor_budget_exhausted")
@@ -272,7 +274,10 @@ class DescriptorWorker:
                     await runtime.release_descriptor_attempt()
                 return False
             if result.status == "pending":
-                await finish_item(self.settings, item, "fail", result.error or result.status)
+                await finish_item(
+                    self.settings, item, "requeue" if result.retry_after_seconds else "fail",
+                    result.error or result.status, delay_seconds=result.retry_after_seconds or 2,
+                )
                 if runtime:
                     await runtime.release_descriptor_attempt()
                 return False

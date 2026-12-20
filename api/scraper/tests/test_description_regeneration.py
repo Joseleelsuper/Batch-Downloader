@@ -1,6 +1,9 @@
 """Verifica conservación de autoría y ediciones durante una regeneración asíncrona."""
+from datetime import timedelta
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import httpx
 import pytest
 import pytest_asyncio
 import respx
@@ -15,8 +18,10 @@ from app.db.models import SoftwareApp
 from app.repositories.catalog import CatalogRepository
 from app.repositories.catalog_rules import description_text_hash
 from app.repositories.logs import ResolverLogRepository
+from app.repositories.pipeline import QUEUE_SO_FILTER_DESCRIPTOR, PipelineRepository
+from app.scraper.content_workers import DescriptorWorker
 from app.scraper.description_enricher import AppDescriptionEnricher, GeneratedDescription
-from app.scraper.llm import LLMGenerationError
+from app.scraper.llm import InMemoryModelCooldownStore, LLMGenerationError
 
 
 @pytest_asyncio.fixture
@@ -37,6 +42,60 @@ async def description_database():
         await session.commit()
         yield session, factory, app
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_descriptor_waits_for_first_available_model_without_failing_the_queue(
+    description_database, monkeypatch,
+) -> None:
+    session, factory, app = description_database
+    monkeypatch.setattr("app.db.session.AsyncSessionLocal", factory)
+    worker = DescriptorWorker(Settings(
+        _env_file=None, llm_openai_api_key="test", llm_deepseek_api_key="test",
+    ))
+    worker.llm.rate_limiter = AsyncMock()
+    now = 0
+    worker.llm.cooldowns = InMemoryModelCooldownStore(monotonic=lambda: now)
+    pipeline = PipelineRepository(session)
+    item = await pipeline.enqueue(
+        QUEUE_SO_FILTER_DESCRIPTOR, app.winstall_id, app.name,
+        {"software_app_id": str(app.id), "force": True}, None,
+    )
+    await session.commit()
+    respx.post("https://api.openai.com/v1/responses").mock(side_effect=[
+        httpx.Response(429, headers={"Retry-After": "60"}),
+        httpx.Response(200, json={"status": "completed", "output": [
+            {"type": "message", "content": [{"type": "output_text", "text":
+                '{"long_description_es":"Texto nuevo","long_description_en":"New English"}'}]},
+        ]}),
+    ])
+    respx.post("https://api.deepseek.com/chat/completions").mock(
+        return_value=httpx.Response(402),
+    )
+    earliest = utc_now() + timedelta(seconds=60)
+    assert not await worker.process_one()
+    await session.refresh(item)
+    await session.refresh(app)
+    assert item.status == "queued"
+    assert earliest <= item.available_at <= utc_now() + timedelta(seconds=60)
+    assert app.long_description_status == "completed"
+    assert app.long_description == "Texto original"
+    item.available_at = utc_now()
+    await session.commit()
+    assert not await worker.process_one()
+    await session.refresh(item)
+    assert item.attempts == 1
+    assert len(respx.calls) == 2
+    now = 60
+    assert await worker.process_one()
+    await session.refresh(item)
+    await session.refresh(app)
+    assert item.status == "completed"
+    assert app.long_description == "Texto nuevo"
+    assert app.long_description_en == "New English"
+    assert app.long_description_source == "openai"
+    assert len(respx.calls) == 3
 
 
 @pytest.mark.asyncio
