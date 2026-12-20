@@ -9,6 +9,7 @@ import {
   fetchCatalogFacets,
   fetchCatalogStats,
 } from '../../api/catalogApps';
+import { loadSearchPage, semanticUnavailable } from '../../api/semanticSearch';
 import {
   catalogFiltersToSearchParams,
   nextFilters,
@@ -189,8 +190,7 @@ export function CatalogPage() {
       }
     }
     const pending = pendingPages.get(filterKey);
-    (pending ? pending.catch(() => fetchApps(appRequest(filters), controller.signal))
-      : fetchApps(appRequest(filters), controller.signal))
+    loadSearchPage(() => fetchApps(appRequest(filters), controller.signal), controller.signal, pending)
       .then(async (response) => {
         if (cancelled) return;
         const refreshInspection = previousPage
@@ -204,7 +204,7 @@ export function CatalogPage() {
         cachePage(filterKey, response);
         setActivePage({ key: filterKey, response });
         lastLoadedPage.current = { searchKey: filterKey, apps: response.data };
-        if (response.total > 0) {
+        if (response.total > 0 && !semanticUnavailable(response)) {
           // ponytail: precarga opciones cercanas; ampliar según fallos de caché medidos.
           const candidates: CatalogFilterState[] = [
             ...(filters.query ? [{ ...filters, searchMode: filters.searchMode === 'semantic' ? 'lexical' as const : 'semantic' as const, page: 1 }] : []),
@@ -381,7 +381,7 @@ export function CatalogPage() {
             aria-expanded={mobileFiltersOpen} onClick={() => setMobileFiltersOpen(true)}>
             <SlidersHorizontal size={18} aria-hidden="true" />{t('catalog.filters')}
           </button>
-        </div> : <h1 className="sr-only">{selected?.name ?? t('nav.catalog')}</h1>}
+        </div> : <h1 className="sr-only">{appId && selected && selected.id === selectedId ? selected.name : t('nav.catalog')}</h1>}
         <AppSearchBar
           value={query}
           sort={filters.sort}

@@ -9,6 +9,7 @@ import type {
   SortKey,
 } from '../types/catalog';
 import { requestJson } from './http';
+import { searchCacheMode } from './semanticSearch';
 
 export async function fetchApps(params: {
   query: string;
@@ -35,7 +36,7 @@ export async function fetchApps(params: {
   search.set('sort', params.sort);
   search.set('page', String(params.page));
   search.set('pageSize', String(params.pageSize));
-  return requestJson<CatalogResponse>(`/api/v1/apps?${search.toString()}`, { signal });
+  return requestJson<CatalogResponse>(`/api/v1/apps?${search.toString()}`, { signal, cache: searchCacheMode(search) });
 }
 
 export async function fetchCatalogFacets(params: {
@@ -57,7 +58,7 @@ export async function fetchCatalogFacets(params: {
   params.operatingSystems?.forEach((operatingSystem) => search.append('os', operatingSystem));
   if (params.architecture) search.set('architecture', params.architecture);
   if (params.searchMode) search.set('searchMode', params.searchMode);
-  return requestJson<CatalogFacets>(`/api/v1/apps/facets?${search.toString()}`);
+  return requestJson<CatalogFacets>(`/api/v1/apps/facets?${search.toString()}`, { cache: searchCacheMode(search) });
 }
 
 export function fetchCatalogStats(signal?: AbortSignal): Promise<CatalogStats> {

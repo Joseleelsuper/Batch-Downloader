@@ -239,6 +239,7 @@ services:
     image: ${GHCR_REGISTRY}/${GHCR_OWNER}/${GHCR_IMAGE_PREFIX}-scraper:${GHCR_IMAGE_TAG:?GHCR_IMAGE_TAG is required}
     pull_policy: always
     command: ["scheduler"]
+    init: true
     environment:
       <<: *scraper-environment
       SCRAPER_DATABASE_POOL_MAX: ${SCRAPER_SCHEDULER_SCRAPER_DATABASE_POOL_MAX:?}

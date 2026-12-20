@@ -8,7 +8,7 @@
   "facet.loadError": "Filters could not be loaded.",
   "facet.loading": "Loading filters...",
   "facet.publishers.subtitle": "Select a publisher to filter the catalog.",
-  "facet.publishers.title": "Publisher",
+  "facet.publishers.title": "Publishers",
   "facet.resetFilters": "Reset tags and publisher",
   "facet.tags.subtitle": "Select one or more tags to filter the catalog.",
   "facet.tags.title": "Tags"

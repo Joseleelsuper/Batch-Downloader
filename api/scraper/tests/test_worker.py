@@ -235,6 +235,32 @@ async def test_stale_scrape_is_cancelled_before_its_lock_is_released(monkeypatch
 
 
 @pytest.mark.asyncio
+async def test_cancelling_watchdog_stops_scrape_and_propagates(monkeypatch) -> None:
+    started = asyncio.Event()
+    stopped = asyncio.Event()
+
+    async def scrape_once(**_kwargs):
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            stopped.set()
+
+    monkeypatch.setattr(
+        worker, "CatalogFetcher", lambda *_args: SimpleNamespace(scrape_once=scrape_once),
+    )
+    watchdog = asyncio.create_task(worker.execute_scrape_with_watchdog(
+        object(), AsyncMock(), request_id=uuid4(), scope=worker.ScrapeScope.INCREMENTAL,
+        selected_app_ids=[],
+    ))
+    await asyncio.wait_for(started.wait(), timeout=2)
+    watchdog.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await watchdog
+    assert stopped.is_set()
+
+
+@pytest.mark.asyncio
 async def test_scrape_failure_before_workers_persists_its_cause(monkeypatch) -> None:
     """Un fallo de preparación también cierra el run y deja visible su motivo."""
     summaries: list[str] = []

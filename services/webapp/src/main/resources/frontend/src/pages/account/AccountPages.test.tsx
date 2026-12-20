@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as accountApi from '../../api/account';
 import * as catalogAppsApi from '../../api/catalogApps';
@@ -136,6 +136,21 @@ describe('account flows', () => {
     fireEvent.submit(container.querySelector('form')!);
     expect(await screen.findByText(t('account.error.rate_limited'))).toBeInTheDocument();
     expect(email).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('acepta un enlace recibido con /login ya abierto y espera la confirmación', async () => {
+    const confirm = vi.spyOn(accountApi, 'confirmMagicLink').mockResolvedValue(user);
+    render(<MemoryRouter initialEntries={['/login']}><AuthProvider>
+      <Link to="/login#token=new-link">Abrir enlace</Link>
+      <UserLoginPage /><LocationProbe />
+    </AuthProvider></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Abrir enlace' }));
+    const button = await screen.findByRole('button', { name: t('account.magic.confirm') });
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/login$/);
+    expect(confirm).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith('new-link'));
   });
 
   it('consume el token del fragmento, lo elimina de la URL y conserva el destino', async () => {
@@ -296,6 +311,7 @@ describe('account flows', () => {
     expect(screen.getByRole('link', { name: 'Tools' })).toHaveAttribute(
       'href', '/dashboard/bundles/bundle-1/edit',
     );
+    expect(screen.getByText('2 · Público')).toBeInTheDocument();
     first.unmount();
     render(<MemoryRouter><AuthProvider><DashboardPage /></AuthProvider></MemoryRouter>);
     expect(await screen.findByText(t('account.dashboard.failed'))).toBeInTheDocument();
@@ -313,6 +329,7 @@ describe('account flows', () => {
       .mockRejectedValueOnce(new TypeError('offline'));
     const first = render(<MemoryRouter><AuthProvider><AccountBundlesPage /></AuthProvider></MemoryRouter>);
     expect(await screen.findByRole('link', { name: 'Tools' })).toBeInTheDocument();
+    expect(screen.getByText('1 · Privado')).toBeInTheDocument();
     first.unmount();
     render(<MemoryRouter><AuthProvider><AccountBundlesPage /></AuthProvider></MemoryRouter>);
     expect(await screen.findByText(t('account.bundles.failed'))).toBeInTheDocument();

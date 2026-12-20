@@ -234,10 +234,11 @@ async function runViewport(browser, baseUrl, viewport) {
     assert.equal(state.createdJobs, 1);
 
     await page.goto(`${baseUrl}/bundles/bundle-1`);
-    const linux = page.getByRole('button', { name: 'Linux: 1 aplicaciones disponibles' });
+    const linux = page.getByRole('button', { name: 'Linux: 1 aplicación disponible' });
     await tabTo(page, linux);
     await page.keyboard.press('Enter');
-    assert.equal(await linux.getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', { name: 'Linux: 1 aplicación disponible', pressed: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('os'), 'linux');
     const bundleDownload = page.getByRole('button', { name: 'Descargar bundle (1)' });
     await tabTo(page, bundleDownload);
     await page.keyboard.press('Enter');
@@ -260,9 +261,11 @@ async function runViewport(browser, baseUrl, viewport) {
     await page.waitForFunction((element) => document.activeElement === element, bundleDownloadHandle);
     assert.equal(await bundleDownload.evaluate((element) => element === document.activeElement), true);
     assert.equal(await bundleDownload.getAttribute('title'), null);
-    const windows = page.getByRole('button', { name: 'Windows: 1 aplicaciones disponibles' });
+    const windows = page.getByRole('button', { name: 'Windows: 1 aplicación disponible' });
     await tabTo(page, windows);
     await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Windows: 1 aplicación disponible', pressed: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('os'), 'windows');
     await tabTo(page, bundleDownload);
     await page.keyboard.press('Enter');
     await page.getByRole('region', { name: 'Trabajos de descarga' }).waitFor();
@@ -280,6 +283,10 @@ async function runViewport(browser, baseUrl, viewport) {
     assert.equal(await email.getAttribute('aria-invalid'), null);
     await page.keyboard.press('Enter');
     await page.getByRole('status').getByText('Revisa tu bandeja de entrada').waitFor();
+
+    await page.goto(`${baseUrl}/login#token=keyboard-test`);
+    await page.getByRole('button', { name: 'Iniciar sesión con este enlace' }).waitFor();
+    assert.equal(new URL(page.url()).hash, '');
 
     state.authenticated = true;
     await page.goto(`${baseUrl}/dashboard/bundles/new`);

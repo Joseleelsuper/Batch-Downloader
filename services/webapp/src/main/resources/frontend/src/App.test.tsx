@@ -323,6 +323,19 @@ describe('catalog workspace', () => {
     })).not.toBeInTheDocument();
   });
 
+  it('recupera la búsqueda semántica tras una indisponibilidad transitoria', async () => {
+    const page = { data: [], page: 1, pageSize: 12, total: 0, requestedMode: 'semantic' as const };
+    vi.mocked(catalogAppsApi.fetchApps)
+      .mockResolvedValueOnce({ ...page, appliedMode: 'lexical', degradedReason: 'semantic_service_unavailable' })
+      .mockResolvedValueOnce({ ...page, appliedMode: 'semantic' });
+
+    render(<MemoryRouter initialEntries={['/catalog?searchMode=semantic&query=editor']}><App /></MemoryRouter>);
+
+    expect(await screen.findByText('No hay aplicaciones que coincidan con la búsqueda.')).toBeInTheDocument();
+    expect(catalogAppsApi.fetchApps).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/no está disponible temporalmente/)).not.toBeInTheDocument();
+  });
+
   it('shows a brief notice when a semantic request degrades as a whole', async () => {
     vi.mocked(catalogAppsApi.fetchApps).mockResolvedValue({
       data: [],
@@ -344,6 +357,7 @@ describe('catalog workspace', () => {
       'La búsqueda semántica no está disponible temporalmente; se muestran resultados literales.',
     )).toBeInTheDocument();
     expect(window.localStorage.getItem('catalog.search.mode')).toBeNull();
+    expect(catalogAppsApi.fetchApps).toHaveBeenCalledTimes(2);
   });
 
   it('explains when semantic search falls back because the query is too short', async () => {
@@ -366,6 +380,7 @@ describe('catalog workspace', () => {
     expect(await screen.findByText(
       'La búsqueda semántica necesita una consulta más descriptiva; se muestran resultados literales.',
     )).toBeInTheDocument();
+    expect(catalogAppsApi.fetchApps).toHaveBeenCalledTimes(1);
   });
 
   it('restores the saved catalog status when the URL does not choose one', async () => {
@@ -507,6 +522,7 @@ describe('catalog workspace', () => {
     );
 
     const acme = await screen.findByRole('button', { name: /ACME/ });
+    expect(screen.getByRole('region', { name: 'Editores disponibles' })).toContainElement(acme);
     fireEvent.click(acme);
     await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent('publisher=ACME'));
 
@@ -821,7 +837,9 @@ describe('catalog workspace', () => {
     expect(close).toHaveAttribute('aria-expanded', 'true');
     expect(document.getElementById(close.getAttribute('aria-controls')!)).toHaveAttribute('aria-hidden', 'false');
 
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(catalogApp.name);
     fireEvent.click(close);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Catálogo');
 
     expect(screen.getByRole('button', {
       name: 'Mostrar detalles de Aplicación reciente',
@@ -876,7 +894,7 @@ describe('home loading', () => {
     expect(await screen.findByText('Launchers')).toBeInTheDocument();
     expect(screen.getByText('Launchers de videojuegos')).toBeInTheDocument();
     expect(screen.getByText('Creado por José Gallardo')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Windows: 1 aplicaciones disponibles' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Windows: 1 aplicación disponible' })).toBeInTheDocument();
     expect(await screen.findByText('No se pudo cargar la página principal.')).toBeInTheDocument();
   });
 
@@ -949,6 +967,30 @@ describe('home loading', () => {
     expect(container.querySelector('.bundle-card > .bundle-download-action-compact')).not.toBeNull();
   });
 
+  it.each(['tarjeta', 'filtro'])('conserva Linux desde la selección por %s hasta la personalización', async (source) => {
+    const app = { ...catalogApp, operatingSystems: ['windows', 'linux'] as OperatingSystem[] };
+    const bundle = { ...officialBundle, operatingSystems: app.operatingSystems, apps: [app],
+      platformAvailability: app.operatingSystems.map((operatingSystem) => ({
+        operatingSystem, downloadableAppCount: 1, previewApps: [app],
+      })) };
+    vi.mocked(bundlesApi.fetchBundles).mockResolvedValue({ data: [bundle], page: 1, pageSize: 12, total: 1 });
+    vi.spyOn(bundlesApi, 'fetchBundle').mockResolvedValue(bundle);
+    vi.spyOn(catalogAppsApi, 'fetchApps').mockResolvedValue({ data: [], page: 1, pageSize: 12, total: 0 });
+    const path = source === 'filtro' ? '/catalog/bundles?os=linux' : '/catalog/bundles';
+    render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+
+    const linux = () => screen.getByRole('button', { name: 'Linux: 1 aplicación disponible' });
+    await screen.findByRole('link', { name: /Launchers/ });
+    if (source === 'tarjeta') fireEvent.click(linux());
+    expect(linux()).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('link', { name: /Launchers/ }));
+    const customize = await screen.findByRole('link', { name: 'Personalizar selección' });
+    expect(linux()).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(customize);
+    await screen.findByRole('button', { name: 'Quitar Aplicación reciente' });
+    expect(linux()).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('muestra el selector de SO del bundle en su detalle', async () => {
     vi.spyOn(bundlesApi, 'fetchBundle').mockResolvedValue({
       ...officialBundle,
@@ -961,7 +1003,7 @@ describe('home loading', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('button', { name: 'Windows: 1 aplicaciones disponibles' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Windows: 1 aplicación disponible' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('button', { name: 'Linux' })).not.toBeInTheDocument();
   });
 
@@ -1007,7 +1049,7 @@ describe('home loading', () => {
 
     const { container } = render(<MemoryRouter initialEntries={['/bundles/launchers']}><App /></MemoryRouter>);
 
-    expect(await screen.findByRole('button', { name: 'Windows: 1 aplicaciones disponibles' }))
+    expect(await screen.findByRole('button', { name: 'Windows: 1 aplicación disponible' }))
       .toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('group', { name: 'Sistema operativo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Descargar bundle (1)' })).toBeEnabled();
@@ -1034,11 +1076,11 @@ describe('home loading', () => {
     expect(screen.getByRole('button', { name: /Example-1\.0\.exe/ })).toHaveAttribute('aria-pressed', 'false');
     expect(olderInstaller).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(olderInstaller);
-    fireEvent.click(screen.getByRole('button', { name: 'Linux: 1 aplicaciones disponibles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Linux: 1 aplicación disponible' }));
     expect(screen.queryByRole('button', { name: /Example-0\.9\.exe/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Example-1\.0\.deb/ })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: /Example-0\.9\.deb/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Windows: 1 aplicaciones disponibles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Windows: 1 aplicación disponible' }));
     expect(screen.getByRole('button', { name: /Example-0\.9\.exe/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Descargar bundle (1)' }));
 

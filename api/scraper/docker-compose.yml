@@ -42,6 +42,7 @@ services:
     build:
       context: .
     command: ["scheduler"]
+    init: true
     env_file:
       - path: ./.env
         required: true

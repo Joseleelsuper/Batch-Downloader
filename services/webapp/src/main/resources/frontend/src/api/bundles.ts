@@ -1,5 +1,6 @@
 import type { BundleDetails, BundleResponse, BundleStarState, BundleFacets, SearchMode, OperatingSystem } from '../types/catalog';
 import { requestJson } from './http';
+import { searchCacheMode } from './semanticSearch';
 
 export interface BundleSearchParams {
   type?: 'official' | 'community' | 'public' | 'user';
@@ -31,7 +32,7 @@ export function bundleSearch(params: BundleSearchParams): URLSearchParams {
 
 export function fetchBundles(params: BundleSearchParams, signal?: AbortSignal): Promise<BundleResponse> {
   const search = bundleSearch(params);
-  return requestJson<BundleResponse>(`/api/v1/bundles?${search.toString()}`, { signal });
+  return requestJson<BundleResponse>(`/api/v1/bundles?${search.toString()}`, { signal, cache: searchCacheMode(search) });
 }
 
 export function fetchBundleFacets(params: BundleSearchParams, signal?: AbortSignal): Promise<BundleFacets> {
