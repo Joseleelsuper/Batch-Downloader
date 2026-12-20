@@ -281,6 +281,10 @@ async function runViewport(browser, baseUrl, viewport) {
     await page.keyboard.press('Enter');
     await page.getByRole('status').getByText('Revisa tu bandeja de entrada').waitFor();
 
+    await page.goto(`${baseUrl}/login#token=keyboard-test`);
+    await page.getByRole('button', { name: 'Iniciar sesión con este enlace' }).waitFor();
+    assert.equal(new URL(page.url()).hash, '');
+
     state.authenticated = true;
     await page.goto(`${baseUrl}/dashboard/bundles/new`);
     const name = page.getByRole('textbox', { name: 'Nombre' });

@@ -21,7 +21,8 @@ export function UserLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState('');
-  const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get('token'));
+  const incomingToken = new URLSearchParams(location.hash.slice(1)).get('token');
+  const [token, setToken] = useState(incomingToken);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [emailInvalid, setEmailInvalid] = useState(false);
@@ -30,8 +31,12 @@ export function UserLoginPage() {
 
   useEffect(() => {
     if (!location.hash) return;
+    if (incomingToken) {
+      setToken(incomingToken);
+      setError(null);
+    }
     void navigate('/login', { replace: true, state: location.state });
-  }, [location.hash, location.state, navigate]);
+  }, [incomingToken, location.hash, location.state, navigate]);
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
