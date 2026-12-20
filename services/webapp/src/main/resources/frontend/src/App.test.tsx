@@ -950,6 +950,30 @@ describe('home loading', () => {
     expect(container.querySelector('.bundle-card > .bundle-download-action-compact')).not.toBeNull();
   });
 
+  it.each(['tarjeta', 'filtro'])('conserva Linux desde la selección por %s hasta la personalización', async (source) => {
+    const app = { ...catalogApp, operatingSystems: ['windows', 'linux'] as OperatingSystem[] };
+    const bundle = { ...officialBundle, operatingSystems: app.operatingSystems, apps: [app],
+      platformAvailability: app.operatingSystems.map((operatingSystem) => ({
+        operatingSystem, downloadableAppCount: 1, previewApps: [app],
+      })) };
+    vi.mocked(bundlesApi.fetchBundles).mockResolvedValue({ data: [bundle], page: 1, pageSize: 12, total: 1 });
+    vi.spyOn(bundlesApi, 'fetchBundle').mockResolvedValue(bundle);
+    vi.spyOn(catalogAppsApi, 'fetchApps').mockResolvedValue({ data: [], page: 1, pageSize: 12, total: 0 });
+    const path = source === 'filtro' ? '/catalog/bundles?os=linux' : '/catalog/bundles';
+    render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+
+    const linux = () => screen.getByRole('button', { name: 'Linux: 1 aplicación disponible' });
+    await screen.findByRole('link', { name: /Launchers/ });
+    if (source === 'tarjeta') fireEvent.click(linux());
+    expect(linux()).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('link', { name: /Launchers/ }));
+    const customize = await screen.findByRole('link', { name: 'Personalizar selección' });
+    expect(linux()).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(customize);
+    await screen.findByRole('button', { name: 'Quitar Aplicación reciente' });
+    expect(linux()).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('muestra el selector de SO del bundle en su detalle', async () => {
     vi.spyOn(bundlesApi, 'fetchBundle').mockResolvedValue({
       ...officialBundle,

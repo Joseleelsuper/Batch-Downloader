@@ -237,7 +237,8 @@ async function runViewport(browser, baseUrl, viewport) {
     const linux = page.getByRole('button', { name: 'Linux: 1 aplicación disponible' });
     await tabTo(page, linux);
     await page.keyboard.press('Enter');
-    assert.equal(await linux.getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', { name: 'Linux: 1 aplicación disponible', pressed: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('os'), 'linux');
     const bundleDownload = page.getByRole('button', { name: 'Descargar bundle (1)' });
     await tabTo(page, bundleDownload);
     await page.keyboard.press('Enter');
@@ -263,6 +264,8 @@ async function runViewport(browser, baseUrl, viewport) {
     const windows = page.getByRole('button', { name: 'Windows: 1 aplicación disponible' });
     await tabTo(page, windows);
     await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Windows: 1 aplicación disponible', pressed: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('os'), 'windows');
     await tabTo(page, bundleDownload);
     await page.keyboard.press('Enter');
     await page.getByRole('region', { name: 'Trabajos de descarga' }).waitFor();

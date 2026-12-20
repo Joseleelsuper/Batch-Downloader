@@ -16,6 +16,7 @@ import { DownloadButton } from '../../components/DownloadButton';
 import { OperatingSystemList } from '../../components/OperatingSystemIcons';
 import { useTranslation } from '../../services/i18n';
 import type { AppDetails, OperatingSystem } from '../../types/catalog';
+import { useBundlePlatform } from './useBundlePlatform';
 const AppDetailsPanel = lazyNamed(() => import('../../components/AppDetailsPanel'), 'AppDetailsPanel');
 
 export function BundleDetailPage() {
@@ -29,13 +30,12 @@ export function BundleDetailPage() {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [detailRevision, setDetailRevision] = useState(0);
   const [detailsError, setDetailsError] = useState(false);
-  const [operatingSystem, setOperatingSystem] = useState<OperatingSystem | null>(null);
+  const { operatingSystem, setOperatingSystem } = useBundlePlatform();
   const [sourcesBySystem, setSourcesBySystem] = useState<Partial<Record<OperatingSystem, Record<string, string>>>>({});
   const [selectionLocked, setSelectionLocked] = useState(false);
 
   useEffect(() => {
     setExpandedAppId(null);
-    setOperatingSystem(null);
     setSourcesBySystem({});
     setSelectionLocked(false);
   }, [slug]);
@@ -62,6 +62,7 @@ export function BundleDetailPage() {
     : bundle.operatingSystems;
   const selectedSystem = operatingSystem && availableSystems.includes(operatingSystem)
     ? operatingSystem : availableSystems[0] ?? null;
+  const customizePath = `/bundles/${encodeURIComponent(bundle.slug)}/customize`;
   const selectedSources = selectedSystem ? sourcesBySystem[selectedSystem] ?? {} : {};
 
   function selectSource(appId: string, sourceRef: string | null) {
@@ -106,11 +107,11 @@ export function BundleDetailPage() {
             onSelectionLockedChange={setSelectionLocked}
             sourceSelections={selectedSources}
           />
-          <Link className="secondary-button" to={`/bundles/${encodeURIComponent(bundle.slug)}/customize`}>
+          <Link className="secondary-button" to={`${customizePath}${selectedSystem ? `?os=${selectedSystem}` : ''}`}>
             <SlidersHorizontal size={17} aria-hidden="true" />{t('bundle.draft.customize')}
           </Link>
           {account?.role === 'USER' && bundle.visibility !== 'private'
-            ? <Link className="bundle-clone-link" to={`/bundles/${encodeURIComponent(bundle.slug)}/customize?clone=1`}>
+            ? <Link className="bundle-clone-link" to={`${customizePath}?clone=1${selectedSystem ? `&os=${selectedSystem}` : ''}`}>
               <Copy size={17} aria-hidden="true" />{t('bundle.draft.clone')}
             </Link> : null}
         </div>

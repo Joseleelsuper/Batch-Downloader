@@ -56,6 +56,19 @@ describe('editable bundle drafts', () => {
     expect(screen.queryByRole('button', { name: t('bundle.draft.save') })).not.toBeInTheDocument();
   });
 
+  it('mantiene las ediciones al cambiar el sistema y descarga para la plataforma elegida', async () => {
+    vi.mocked(bundleApi.fetchBundle).mockResolvedValue({ ...bundle,
+      apps: [{ ...app, operatingSystems: ['windows', 'linux'] }, other] });
+    open('/bundles/tools/customize?clone=1&os=unknown');
+    fireEvent.click(await screen.findByRole('button', { name: 'Quitar Second' }));
+    expect(screen.getByRole('button', { name: /Windows:/ })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /Linux:/ }));
+    expect(screen.getByRole('link', { name: 'Tools' })).toHaveAttribute('href', '/bundles/tools?os=linux');
+    fireEvent.click(screen.getByRole('button', { name: 'Descargar bundle (1)' }));
+    expect(state.start).toHaveBeenCalledWith({ appIds: [app.id], operatingSystems: ['linux'] }, expect.any(String));
+    expect(bundleApi.fetchBundle).toHaveBeenCalledTimes(1);
+  });
+
   it('crea una copia privada independiente solo después de la confirmación del usuario', async () => {
     state.account = { id: 'owner', username: 'owner', email: 'owner@example.com', role: 'USER', emailVerified: true, createdAt: '' };
     vi.mocked(accountApi.createOwnBundle).mockResolvedValue({ id: 'copy', slug: 'copia-de-tools', name: 'Copia de Tools',

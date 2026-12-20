@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useTranslation } from '../services/i18n';
-import type { BundleSummary } from '../types/catalog';
+import type { BundleSummary, OperatingSystem } from '../types/catalog';
 import { AppMiniIcon } from './AppMiniIcon';
 import { BundleDownloadButton } from './BundleDownloadButton';
 import { BundleActivity } from './BundleActivity';
 
-export function BundleCard({ bundle, onStarChange }: { bundle: BundleSummary; onStarChange?: () => void }) {
+export function BundleCard({ bundle, onStarChange, preferredSystems }: {
+  bundle: BundleSummary; onStarChange?: () => void; preferredSystems?: OperatingSystem[];
+}) {
   const t = useTranslation();
   const { account } = useAuth();
   const availability = bundle.platformAvailability.length
@@ -18,12 +20,11 @@ export function BundleCard({ bundle, onStarChange }: { bundle: BundleSummary; on
       downloadableAppCount: bundle.appCount,
       previewApps: bundle.previewApps,
     }));
-  const [selectedOperatingSystem, setSelectedOperatingSystem] = useState(
-    availability[0]?.operatingSystem ?? null,
-  );
+  const [selectedOperatingSystem, setSelectedOperatingSystem] = useState<OperatingSystem>();
   const selectedAvailability = availability.find(
     (item) => item.operatingSystem === selectedOperatingSystem,
-  ) ?? availability[0];
+  ) ?? availability.find((item) => preferredSystems?.includes(item.operatingSystem)) ?? availability[0];
+  const system = selectedAvailability?.operatingSystem;
   const previewApps = selectedAvailability?.previewApps ?? [];
   const visibleApps = previewApps.slice(0, 5);
   const hiddenAppCount = Math.max(
@@ -33,7 +34,7 @@ export function BundleCard({ bundle, onStarChange }: { bundle: BundleSummary; on
 
   return (
     <article className="bundle-card bundle-card-home">
-      <Link className="bundle-card-link" to={`/bundles/${bundle.id}`}>
+      <Link className="bundle-card-link" to={`/bundles/${bundle.id}${system ? `?os=${system}` : ''}`}>
         <div className="bundle-card-header bundle-card-header-home">
           <span className="bundle-icon">
             <Boxes size={22} />
@@ -66,7 +67,7 @@ export function BundleCard({ bundle, onStarChange }: { bundle: BundleSummary; on
         appCount={bundle.appCount}
         operatingSystems={bundle.operatingSystems}
         platformAvailability={availability}
-        selectedOperatingSystem={selectedAvailability?.operatingSystem ?? null}
+        selectedOperatingSystem={system ?? null}
         onOperatingSystemChange={setSelectedOperatingSystem}
         compact
       />

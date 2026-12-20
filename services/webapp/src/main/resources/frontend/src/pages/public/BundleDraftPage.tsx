@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, Save, SlidersHorizontal } from 'lucide-react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createOwnBundle } from '../../api/account';
 import { fetchBundle } from '../../api/bundles';
 import { useAuth } from '../../auth/AuthContext';
@@ -13,6 +13,7 @@ import { useTranslation } from '../../services/i18n';
 import type { CatalogApp, OperatingSystem } from '../../types/catalog';
 import { bundleSlug } from '../../utils/bundleSlug';
 import { apiMessage } from '../account/accountSupport';
+import { useBundlePlatform } from './useBundlePlatform';
 
 const BundleAppPicker = lazyNamed(() => import('../../components/BundleAppPicker'), 'BundleAppPicker');
 
@@ -20,9 +21,9 @@ export function BundleDraftPage() {
   const t = useTranslation();
   const { account } = useAuth();
   const { slug } = useParams();
-  const [params] = useSearchParams();
+  const { operatingSystem, setOperatingSystem, params } = useBundlePlatform();
   const navigate = useNavigate();
-  const scope = `${slug ?? ''}:${params}:${account?.id ?? 'anonymous'}`;
+  const scope = `${slug ?? ''}:${params.has('clone')}:${account?.id ?? 'anonymous'}`;
   const [edited, setEdited] = useState<{ scope: string; apps: CatalogApp[]; name: string }>();
   const [locked, setLocked] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -42,6 +43,9 @@ export function BundleDraftPage() {
     return compatible.length ? [{ operatingSystem: os, downloadableAppCount: compatible.length, previewApps: compatible.slice(0, 5) }] : [];
   });
 
+  const systems = availability.map((item) => item.operatingSystem);
+  const selectedSystem = operatingSystem && systems.includes(operatingSystem) ? operatingSystem : systems[0];
+
   function change(nextApps: CatalogApp[], nextName = name) {
     setEdited({ scope, apps: nextApps, name: nextName });
   }
@@ -58,7 +62,7 @@ export function BundleDraftPage() {
   }
 
   return <main className="content-page bundle-draft-page">
-    <Link className="bundle-back-link" to={`/bundles/${encodeURIComponent(slug!)}`}>
+    <Link className="bundle-back-link" to={`/bundles/${encodeURIComponent(slug!)}${selectedSystem ? `?os=${selectedSystem}` : ''}`}>
       <ArrowLeft size={17} aria-hidden="true" />{draft?.sourceName ?? t('bundle.draft.back')}
     </Link>
     <header className="bundle-detail-header">
@@ -69,7 +73,8 @@ export function BundleDraftPage() {
       </div>
       {draft ? <div className="bundle-download-panel">
         <BundleDownloadButton key={scope} bundleId="draft" bundleName={name} appCount={apps.length}
-          appIds={apps.map((app) => app.id)} operatingSystems={availability.map((item) => item.operatingSystem)}
+          appIds={apps.map((app) => app.id)} operatingSystems={systems}
+          selectedOperatingSystem={selectedSystem} onOperatingSystemChange={setOperatingSystem}
           platformAvailability={availability} onSelectionLockedChange={setLocked} />
         {account?.role === 'USER' && draft.canSave ? <form className="bundle-fields bundle-draft-save"
           onSubmit={(event) => { event.preventDefault(); void save(); }}>

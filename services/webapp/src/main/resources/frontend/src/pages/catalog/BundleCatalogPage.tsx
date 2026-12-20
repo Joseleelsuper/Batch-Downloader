@@ -113,7 +113,8 @@ export function BundleCatalogPage() {
       <div className="catalog-apps-swipe" {...swipe} aria-busy={loading}>
         <AsyncContent loading={loading} error={error} hasData={response !== null} onRetry={changedStar} errorMessage={t('bundle.loadError')}>
         <div className="bundle-grid bundle-catalog-grid">
-          {response?.data.map((bundle) => <BundleCard bundle={bundle} key={`${scope}:${bundle.id}`} onStarChange={changedStar} />)}
+          {response?.data.map((bundle) => <BundleCard bundle={bundle} key={`${scope}:${bundle.id}`}
+            preferredSystems={filters.operatingSystems} onStarChange={changedStar} />)}
         </div>
         {response && !response.data.length && !error ? <p className="empty-state">{t('home.emptyBundles')}</p> : null}
         </AsyncContent>
