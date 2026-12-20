@@ -146,6 +146,7 @@ async def test_openai_responses_is_first_and_supports_web_search() -> None:
     assert payload["model"] == "gpt-6-luna"
     assert payload["store"] is False
     assert payload["tools"] == [{"type": "web_search", "search_context_size": "low"}]
+    assert "text" not in payload  # Web Search rechaza el modo json_object.
     assert "confirmar la identidad" in payload["instructions"]
     assert "sin acceso web" not in payload["instructions"]
     assert "no dispones de acceso web" not in payload["input"]

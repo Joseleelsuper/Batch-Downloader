@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -105,6 +106,7 @@ class DescriptionJobResult:
         input_hash: Huella evaluada.
         error: Motivo de fallo o pendiente.
         provider, model: Origen cuando hubo generación.
+        retry_after_seconds: Espera hasta que se pueda volver a intentar la generación.
     """
 
     app_id: Any
@@ -118,6 +120,8 @@ class DescriptionJobResult:
     provider: str | None = None
 
     model: str | None = None
+
+    retry_after_seconds: int | None = None
 
 
 
@@ -170,6 +174,20 @@ class AppDescriptionLLMClient:
         return bool(self.settings.llm_openai_api_key or self.settings.llm_groq_api_key
                     or self.settings.llm_deepseek_api_key)
 
+    def _configured_providers(self) -> list[LLMProviderConfig]:
+        providers = (self._openai(), self._deepseek(), *self._groq_models())
+        return [provider for provider in providers if provider.api_key]
+
+    def cooldown_remaining(self) -> int:
+        """Segundos hasta el primer modelo disponible, o cero si ya hay alguno libre."""
+        waits = []
+        for provider in self._configured_providers():
+            cooldown = self.cooldowns.get(provider)
+            if cooldown is None:
+                return 0
+            waits.append(cooldown.remaining_seconds)
+        return math.ceil(min(waits, default=0))
+
     async def generate(self, evidence: dict[str, Any]) -> GeneratedDescription:
         """Prueba OpenAI, DeepSeek y modelos Groq en orden y propaga el último error.
 
@@ -183,8 +201,7 @@ class AppDescriptionLLMClient:
             NoLLMProviderConfigured: Si no hay credenciales.
             LLMGenerationError: Si los proveedores fallan o todos están en cooldown.
         """
-        providers = (self._openai(), self._deepseek(), *self._groq_models())
-        configured = [provider for provider in providers if provider.api_key]
+        configured = self._configured_providers()
         if not configured:
             raise NoLLMProviderConfigured("llm_provider_not_configured")
 
@@ -259,6 +276,7 @@ class AppDescriptionLLMClient:
             payload["thinking"] = {"type": "disabled"}
         if provider.name == LLMProviderName.OPENAI:
             url = f"{provider.base_url.rstrip('/')}/responses"
+            # Web Search rechaza json_object. El prompt pide JSON y el parser valida ambos idiomas.
             payload = {
                 "model": provider.model,
                 "instructions": (
@@ -272,7 +290,6 @@ class AppDescriptionLLMClient:
                 "tools": [{"type": "web_search", "search_context_size": "low"}],
                 "reasoning": {"effort": "none"},
                 "max_output_tokens": 1_100,
-                "text": {"format": {"type": "json_object"}},
                 "store": False,
             }
         headers = {
@@ -572,6 +589,11 @@ class AppDescriptionEnricher:
         try:
             description = await self.llm.generate(description_evidence(app, {}))
         except LLMGenerationError as exc:
+            if exc.retryable and (delay := self.llm.cooldown_remaining()):
+                return DescriptionJobResult(
+                    app_id=app.id, status="pending", input_hash=input_hash,
+                    error=exc.reason, retry_after_seconds=delay,
+                )
             if (expected_description_hash is not None
                     and not await self.catalog.lock_description_if_unchanged(
                         app.id, expected_description_hash
