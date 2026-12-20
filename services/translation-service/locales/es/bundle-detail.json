@@ -1,5 +1,7 @@
 {
+  "bundle.appCount.one": "{count} app",
   "bundle.appCount": "{count} apps",
+  "bundle.appsCount.one": "{count} aplicación",
   "bundle.appsCount": "{count} aplicaciones",
   "bundle.createdBy": "Creado por {username}",
   "bundle.downloadBundleCount": "Descargar bundle ({count})",
@@ -9,6 +11,7 @@
   "bundle.loadError": "No se pudo cargar el bundle.",
   "bundle.loading": "Cargando bundle...",
   "bundle.noAvailablePlatform": "Ninguna aplicación del bundle tiene un instalador disponible.",
+  "bundle.platformAvailability.one": "{platform}: {count} aplicación disponible",
   "bundle.platformAvailability": "{platform}: {count} aplicaciones disponibles",
   "bundle.platforms": "Sistema operativo",
   "bundle.resetInstaller": "Usar selección automática",

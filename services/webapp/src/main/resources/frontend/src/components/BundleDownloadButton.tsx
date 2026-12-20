@@ -90,7 +90,7 @@ export function BundleDownloadButton({
           <div className="bundle-platform-options">
             {availability.map((item) => {
               const selected = item.operatingSystem === selectedPlatform;
-              const label = t('bundle.platformAvailability', {
+              const label = t(item.downloadableAppCount === 1 ? 'bundle.platformAvailability.one' : 'bundle.platformAvailability', {
                 platform: operatingSystemLabel(item.operatingSystem, t),
                 count: item.downloadableAppCount,
               });

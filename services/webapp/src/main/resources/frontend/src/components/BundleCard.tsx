@@ -40,7 +40,7 @@ export function BundleCard({ bundle, onStarChange }: { bundle: BundleSummary; on
           </span>
           <h3>{bundle.name}</h3>
           <small className="bundle-card-count">
-            {t('bundle.appCount', { count: bundle.appCount })}
+            {t(bundle.appCount === 1 ? 'bundle.appCount.one' : 'bundle.appCount', { count: bundle.appCount })}
           </small>
         </div>
         <p className="bundle-card-description">

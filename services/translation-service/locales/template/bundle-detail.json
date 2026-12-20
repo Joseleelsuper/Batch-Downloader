@@ -1,5 +1,7 @@
 {
+  "bundle.appCount.one": "",
   "bundle.appCount": "",
+  "bundle.appsCount.one": "",
   "bundle.appsCount": "",
   "bundle.createdBy": "",
   "bundle.downloadBundleCount": "",
@@ -9,6 +11,7 @@
   "bundle.loadError": "",
   "bundle.loading": "",
   "bundle.noAvailablePlatform": "",
+  "bundle.platformAvailability.one": "",
   "bundle.platformAvailability": "",
   "bundle.platforms": "",
   "bundle.resetInstaller": "",

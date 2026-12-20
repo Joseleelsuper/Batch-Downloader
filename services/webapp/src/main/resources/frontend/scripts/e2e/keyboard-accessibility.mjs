@@ -234,7 +234,7 @@ async function runViewport(browser, baseUrl, viewport) {
     assert.equal(state.createdJobs, 1);
 
     await page.goto(`${baseUrl}/bundles/bundle-1`);
-    const linux = page.getByRole('button', { name: 'Linux: 1 aplicaciones disponibles' });
+    const linux = page.getByRole('button', { name: 'Linux: 1 aplicación disponible' });
     await tabTo(page, linux);
     await page.keyboard.press('Enter');
     assert.equal(await linux.getAttribute('aria-pressed'), 'true');
@@ -260,7 +260,7 @@ async function runViewport(browser, baseUrl, viewport) {
     await page.waitForFunction((element) => document.activeElement === element, bundleDownloadHandle);
     assert.equal(await bundleDownload.evaluate((element) => element === document.activeElement), true);
     assert.equal(await bundleDownload.getAttribute('title'), null);
-    const windows = page.getByRole('button', { name: 'Windows: 1 aplicaciones disponibles' });
+    const windows = page.getByRole('button', { name: 'Windows: 1 aplicación disponible' });
     await tabTo(page, windows);
     await page.keyboard.press('Enter');
     await tabTo(page, bundleDownload);

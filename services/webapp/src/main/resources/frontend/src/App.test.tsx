@@ -507,6 +507,7 @@ describe('catalog workspace', () => {
     );
 
     const acme = await screen.findByRole('button', { name: /ACME/ });
+    expect(screen.getByRole('region', { name: 'Editores disponibles' })).toContainElement(acme);
     fireEvent.click(acme);
     await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent('publisher=ACME'));
 
@@ -876,7 +877,7 @@ describe('home loading', () => {
     expect(await screen.findByText('Launchers')).toBeInTheDocument();
     expect(screen.getByText('Launchers de videojuegos')).toBeInTheDocument();
     expect(screen.getByText('Creado por José Gallardo')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Windows: 1 aplicaciones disponibles' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Windows: 1 aplicación disponible' })).toBeInTheDocument();
     expect(await screen.findByText('No se pudo cargar la página principal.')).toBeInTheDocument();
   });
 
@@ -961,7 +962,7 @@ describe('home loading', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('button', { name: 'Windows: 1 aplicaciones disponibles' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Windows: 1 aplicación disponible' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('button', { name: 'Linux' })).not.toBeInTheDocument();
   });
 
@@ -1007,7 +1008,7 @@ describe('home loading', () => {
 
     const { container } = render(<MemoryRouter initialEntries={['/bundles/launchers']}><App /></MemoryRouter>);
 
-    expect(await screen.findByRole('button', { name: 'Windows: 1 aplicaciones disponibles' }))
+    expect(await screen.findByRole('button', { name: 'Windows: 1 aplicación disponible' }))
       .toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('group', { name: 'Sistema operativo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Descargar bundle (1)' })).toBeEnabled();
@@ -1034,11 +1035,11 @@ describe('home loading', () => {
     expect(screen.getByRole('button', { name: /Example-1\.0\.exe/ })).toHaveAttribute('aria-pressed', 'false');
     expect(olderInstaller).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(olderInstaller);
-    fireEvent.click(screen.getByRole('button', { name: 'Linux: 1 aplicaciones disponibles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Linux: 1 aplicación disponible' }));
     expect(screen.queryByRole('button', { name: /Example-0\.9\.exe/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Example-1\.0\.deb/ })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: /Example-0\.9\.deb/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Windows: 1 aplicaciones disponibles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Windows: 1 aplicación disponible' }));
     expect(screen.getByRole('button', { name: /Example-0\.9\.exe/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Descargar bundle (1)' }));
 

@@ -86,7 +86,7 @@ export function BundleDetailPage() {
           <h1>{bundle.name}</h1>
           <p>{bundle.description || t('bundle.fallbackDescription')}</p>
           <div className="bundle-detail-meta">
-            <span className="bundle-detail-count">{t('bundle.appsCount', { count: bundle.appCount })}</span>
+            <span className="bundle-detail-count">{t(bundle.appCount === 1 ? 'bundle.appsCount.one' : 'bundle.appsCount', { count: bundle.appCount })}</span>
             {bundle.tags.length ? <div className="tag-list">
               {bundle.tags.map((tag) => <span className="tag-chip" key={tag}>{tag}</span>)}
             </div> : null}
