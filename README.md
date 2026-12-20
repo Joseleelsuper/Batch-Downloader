@@ -46,7 +46,7 @@ sh ./scripts/init-env.sh
 ```
 
 El `.env` raíz se crea con los valores de desarrollo de `.env.example`. Usa
-secretos propios en producción. Las claves de OpenAI, Groq, DeepSeek y Resend
+secretos propios en producción. Las claves de OpenAI y Resend
 pueden quedar vacías si no se usan esas integraciones.
 
 Arranca el entorno local con Docker Compose.
@@ -258,7 +258,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_CORE_ACCESS_KEY`, `MINIO_CORE_SECRET_KEY`, `MINIO_WORKER_ACCESS_KEY`, `MINIO_WORKER_SECRET_KEY` | Identidades de administración, lectura y escritura de MinIO. |
 | `MINIO_API_HOST_PORT`, `MINIO_CONSOLE_HOST_PORT`, `MINIO_ENDPOINT`, `MINIO_ZIP_BUCKET`, `MINIO_ZIP_QUOTA`, `MINIO_STALE_UPLOADS_EXPIRY`, `MINIO_STALE_UPLOADS_CLEANUP_INTERVAL` | Red, bucket, cuota y limpieza de artefactos. |
 | `MINIO_PROMETHEUS_AUTH_TYPE` | Modo de autenticación de las métricas Prometheus de MinIO. |
-| `APP_PUBLIC_BASE_URL`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NOTIFICATION_TOKEN_ENCRYPTION_KEY`, `SCRAPER_INTERNAL_SERVICE_TOKEN`, `SCRAPER_URL_PROTECTION_SECRET`, `SCRAPER_LLM_GROQ_API_KEY`, `SCRAPER_LLM_DEEPSEEK_API_KEY` | URL pública, integraciones y secretos compartidos. |
+| `APP_PUBLIC_BASE_URL`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NOTIFICATION_TOKEN_ENCRYPTION_KEY`, `SCRAPER_INTERNAL_SERVICE_TOKEN`, `SCRAPER_URL_PROTECTION_SECRET` | URL pública, integraciones y secretos compartidos. |
 | `CORE_API_ADMIN_USERNAME`, `CORE_API_ADMIN_EMAIL`, `CORE_API_ADMIN_PASSWORD`, `CORE_API_DOWNLOAD_OWNER_SECRET` | Bootstrap de administrador y firma de propietarios anónimos. Define `CORE_API_ADMIN_PASSWORD` antes de arrancar: entre 8 caracteres y 72 bytes UTF-8, con mayúscula, minúscula, número y carácter especial. |
 | `WEBAPP_HOST_PORT`, `CORE_API_HOST_PORT`, `SEMANTIC_SERVICE_HOST_PORT`, `NOTIFICATION_SERVICE_HOST_PORT`, `DOWNLOAD_WORKER_HOST_PORT`, `TRANSLATION_SERVICE_HOST_PORT` | Puertos publicados en el host. |
 
@@ -276,7 +276,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 | `SCRAPER_SCRAPE_CONCURRENCY`, `SCRAPER_CPU_THREAD_WORKERS`, `SCRAPER_SCHEDULER_TIMEZONE`, `SCRAPER_SCHEDULER_HOUR`, `SCRAPER_SCHEDULER_MINUTE`, `SCRAPER_RUN_ON_STARTUP`, `SCRAPER_SCRAPE_MAX_APPS`, `SCRAPER_SCRAPE_APP_TIMEOUT_SECONDS` | Workers, horario y alcance de cada barrido. |
 | `SCRAPER_WORKER_HEARTBEAT_INTERVAL_SECONDS`, `SCRAPER_WORKER_HEARTBEAT_STALE_SECONDS`, `SCRAPER_WORKER_FAILURE_THRESHOLD` | Salud de scheduler y workers. |
 | `SCRAPER_LLM_OPENAI_API_KEY`, `SCRAPER_LLM_OPENAI_BASE_URL`, `SCRAPER_LLM_OPENAI_MODEL` | Credencial opcional, URL y modelo de OpenAI para generar descripciones. |
-| `SCRAPER_LLM_GROQ_BASE_URL`, `SCRAPER_LLM_GROQ_MODEL`, `SCRAPER_LLM_GROQ_FALLBACK_MODELS`, `SCRAPER_LLM_DEEPSEEK_BASE_URL`, `SCRAPER_LLM_DEEPSEEK_MODEL`, `SCRAPER_LLM_MAX_CONCURRENCY`, `SCRAPER_LLM_MAX_APPS_PER_RUN`, `SCRAPER_LLM_REQUEST_TIMEOUT_SECONDS` | Proveedores, modelos y límites de generación. |
+| `SCRAPER_LLM_MAX_CONCURRENCY`, `SCRAPER_LLM_MAX_APPS_PER_RUN`, `SCRAPER_LLM_REQUEST_TIMEOUT_SECONDS` | Límites de generación de descripciones. |
 | `SCRAPER_DATABASE_HOST`, `SCRAPER_DATABASE_PORT`, `SCRAPER_DATABASE_POOL_TIMEOUT_SECONDS`, `SCRAPER_DATABASE_POOL_RECYCLE_SECONDS` | Conexión MySQL, tiempo de espera y reciclaje de conexiones. |
 | `SCRAPER_DATABASE_POOL_MAX`, `SCRAPER_DATABASE_MAX_OVERFLOW` | Tamaño y conexiones extra de `scraper-api` en Compose local (4+2). |
 | `SCRAPER_SCHEDULER_DATABASE_POOL_MAX`, `SCRAPER_SCHEDULER_DATABASE_MAX_OVERFLOW` | Tamaño y conexiones extra de `scraper-scheduler` en Compose local (8+4). |

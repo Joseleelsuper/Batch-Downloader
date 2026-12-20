@@ -117,16 +117,9 @@ def test_english_description_is_indexed_for_semantic_search() -> None:
     assert embedding_content_hash(app) != baseline
 
 
-def completion_response(
-    content: str = '{"long_description_es":"Descripción válida.",'
-                   '"long_description_en":"Valid description."}',
-) -> httpx.Response:
-    return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
-
-
 @pytest.mark.asyncio
 @respx.mock
-async def test_openai_responses_is_first_and_supports_web_search() -> None:
+async def test_openai_responses_supports_web_search() -> None:
     route = respx.post("https://api.openai.com/v1/responses").mock(return_value=httpx.Response(
         200, json={"status": "completed", "output": [
             {"type": "reasoning", "summary": []},
@@ -137,8 +130,7 @@ async def test_openai_responses_is_first_and_supports_web_search() -> None:
         ]},
     ))
     result = await AppDescriptionLLMClient(Settings(
-        _env_file=None, llm_openai_api_key="openai-key", llm_deepseek_api_key="deepseek-key",
-        llm_groq_api_key="groq-key",
+        _env_file=None, llm_openai_api_key="openai-key",
     ), rate_limiter=NoopRateLimiter()).generate({"name": "Vendor App", "publisher": "Vendor"})
     assert result.provider == "openai"
     assert result.model == "gpt-6-luna"
@@ -163,7 +155,7 @@ async def test_openai_responses_is_first_and_supports_web_search() -> None:
 @pytest.mark.parametrize("failure", [401, 402, 403, 429, 503, "timeout", "network",
                                     "incomplete", "invalid_json", "missing_english",
                                     "insufficient_evidence", "empty"])
-async def test_provider_failures_continue_in_order(failure) -> None:
+async def test_openai_failures_do_not_trigger_other_requests(failure) -> None:
     if isinstance(failure, int):
         response = httpx.Response(failure)
     else:
@@ -180,57 +172,18 @@ async def test_provider_failures_continue_in_order(failure) -> None:
         kwargs = {"side_effect": httpx.ReadTimeout("timeout") if failure == "timeout"
                   else httpx.ConnectError("network")}
     respx.post("https://api.openai.com/v1/responses").mock(**kwargs)
-    respx.post("https://api.deepseek.com/chat/completions").mock(
-        return_value=httpx.Response(503))
-    groq = respx.post("https://api.groq.com/openai/v1/chat/completions").mock(
-        side_effect=[httpx.Response(429), completion_response()])
-    result = await AppDescriptionLLMClient(Settings(
-        _env_file=None, llm_openai_api_key="openai-key", llm_deepseek_api_key="deepseek-key",
-        llm_groq_api_key="groq-key",
-    ), rate_limiter=NoopRateLimiter()).generate({"name": "Vendor App"})
-    assert result.model == "qwen/qwen3.8-27b"
-    assert [json.loads(call.request.content)["model"] for call in respx.calls] == [
-        "gpt-6-luna", "deepseek-flash", "openai/gpt-oss-120b", "qwen/qwen3.8-27b",
-    ]
-    assert json.loads(groq.calls[0].request.content)["reasoning_effort"] == "low"
-    assert json.loads(groq.calls[1].request.content)["reasoning_effort"] == "none"
-
-
-@pytest.mark.asyncio
-@respx.mock
-async def test_deepseek_is_used_before_groq_without_web_search() -> None:
-    route = respx.post("https://api.deepseek.com/chat/completions").mock(
-        return_value=completion_response())
-    result = await AppDescriptionLLMClient(Settings(
-        _env_file=None, llm_groq_api_key="groq-key", llm_deepseek_api_key="deepseek-key",
-    ), rate_limiter=NoopRateLimiter()).generate({"name": "Vendor App", "publisher": "Vendor"})
-    assert result.provider == "deepseek"
-    payload = json.loads(route.calls[0].request.content)
-    assert payload["thinking"] == {"type": "disabled"}
-    assert "tools" not in payload
+    client = AppDescriptionLLMClient(Settings(
+        _env_file=None, llm_openai_api_key="openai-key",
+    ), rate_limiter=NoopRateLimiter())
+    with pytest.raises(LLMGenerationError) as error:
+        await client.generate({"name": "Vendor App"})
+    assert error.value.provider == "openai"
+    assert error.value.model == "gpt-6-luna"
     assert len(respx.calls) == 1
 
 
 @pytest.mark.asyncio
-@respx.mock
-async def test_groq_uses_all_three_models_and_rejects_truncated_answers() -> None:
-    truncated = completion_response()
-    body = truncated.json()
-    body["choices"][0]["finish_reason"] = "length"
-    route = respx.post("https://api.groq.com/openai/v1/chat/completions").mock(side_effect=[
-        httpx.Response(200, json=body), httpx.Response(404), completion_response(),
-    ])
-    result = await AppDescriptionLLMClient(Settings(
-        _env_file=None, llm_groq_api_key="groq-key",
-    ), rate_limiter=NoopRateLimiter()).generate({"name": "Vendor App"})
-    assert result.model == "openai/gpt-oss-20b"
-    assert [json.loads(call.request.content)["model"] for call in route.calls] == [
-        "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b",
-    ]
-
-
-@pytest.mark.asyncio
-async def test_missing_provider_and_all_models_cooling_down() -> None:
+async def test_missing_key_and_openai_cooldown() -> None:
     settings = Settings(_env_file=None)
     client = AppDescriptionLLMClient(settings, rate_limiter=NoopRateLimiter())
     assert not client.has_provider()
@@ -275,58 +228,36 @@ async def test_rate_limited_model_is_not_retried_until_its_cooldown_expires() ->
     cooldowns = InMemoryModelCooldownStore(monotonic=clock)
     settings = Settings(
         _env_file=None,
-        llm_groq_api_key="groq-key",
-        llm_groq_fallback_models=("qwen/qwen3-32b",),
+        llm_openai_api_key="openai-key",
         llm_request_timeout_seconds=5,
     )
-    valid_response = httpx.Response(
-        200,
-        json={
-            "choices": [
-                {
-                    "message": {
-                        "content": (
-                            '{"long_description_es":"Descripcion generada correctamente.",'
-                            '"long_description_en":"Description generated correctly."}'
-                        )
-                    }
-                }
-            ]
-        },
-    )
-    groq_route = respx.post("https://api.groq.com/openai/v1/chat/completions").mock(
-        side_effect=[
-            httpx.Response(429, headers={"retry-after": "60"}),
-            valid_response,
-            valid_response,
-            valid_response,
-        ]
-    )
+    route = respx.post("https://api.openai.com/v1/responses").mock(side_effect=[
+        httpx.Response(429, headers={"retry-after": "60"}),
+        httpx.Response(200, json={"status": "completed", "output": [
+            {"type": "message", "content": [{"type": "output_text", "text":
+                '{"long_description_es":"Texto nuevo","long_description_en":"New English"}'}]},
+        ]}),
+    ])
     client = AppDescriptionLLMClient(
         settings,
         rate_limiter=NoopRateLimiter(),
         cooldowns=cooldowns,
     )
 
-    first = await client.generate({"name": "First"})
-    second = await client.generate({"name": "Second"})
-    clock.advance(61)
-    third = await client.generate({"name": "Third"})
-
-    assert first.model == "qwen/qwen3-32b"
-    assert second.model == "qwen/qwen3-32b"
-    assert third.model == "openai/gpt-oss-120b"
-    assert [json.loads(call.request.content)["model"] for call in groq_route.calls] == [
-        "openai/gpt-oss-120b",
-        "qwen/qwen3-32b",
-        "qwen/qwen3-32b",
-        "openai/gpt-oss-120b",
-    ]
+    with pytest.raises(LLMGenerationError, match="http_429"):
+        await client.generate({"name": "First"})
+    assert client.cooldown_remaining() == 60
+    with pytest.raises(LLMGenerationError, match="llm_models_cooling_down"):
+        await client.generate({"name": "Second"})
+    assert route.call_count == 1
+    clock.advance(60)
+    assert client.cooldown_remaining() == 0
+    result = await client.generate({"name": "Third"})
+    assert result.provider == "openai"
+    assert route.call_count == 2
 
 
-def test_groq_reset_header_duration_supports_compound_units() -> None:
-    """Comprueba el escenario `groq_reset_header_duration_supports_compound_units`.
-    """
+def test_reset_header_duration_supports_compound_units() -> None:
     assert parse_duration_seconds("1h2m3.5s") == 3723.5
     assert cooldown_from_headers(
         {"Retry-After": "60", "X-RateLimit-Reset-Requests": "2m"},
@@ -359,7 +290,7 @@ async def test_enricher_marks_invalid_llm_response_as_failed() -> None:
                 LLMGenerationError: Si no puede completarse la operación bajo las condiciones
                     requeridas.
             """
-            raise LLMGenerationError("invalid_json", "groq", "test-model")
+            raise LLMGenerationError("invalid_json", "openai", "test-model")
 
     class FakeCatalog:
         """Agrupa los escenarios de prueba de `FakeCatalog`.
@@ -456,7 +387,7 @@ async def test_enricher_treats_zero_max_apps_as_unlimited() -> None:
                 description="Descripcion larga generada por IA para pruebas.",
                 description_en="Long AI generated description for tests.",
                 language="es",
-                provider="groq",
+                provider="openai",
                 model="test-model",
             )
 
@@ -542,7 +473,7 @@ async def test_enrich_app_releases_database_before_calling_llm() -> None:
                 description="Descripción generada sin retener la conexión SQL.",
                 description_en="Description generated after releasing the SQL connection.",
                 language="es",
-                provider="groq",
+                provider="openai",
                 model="test-model",
             )
 

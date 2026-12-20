@@ -89,7 +89,7 @@ function inspection(
     installer: primaryInstaller,
     ai: status === 'ready' ? {
       status: 'ready',
-      provider: 'groq',
+      provider: 'openai',
       model: 'model-test',
     } : null,
     errorCode: null,
@@ -146,7 +146,7 @@ function websiteDiscovery(
     }] : [],
     ai: status === 'ready' ? {
       status: 'ready',
-      provider: 'groq',
+      provider: 'openai',
       model: 'model-test',
     } : null,
     errorCode: null,

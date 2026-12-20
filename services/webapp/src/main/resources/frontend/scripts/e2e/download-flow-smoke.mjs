@@ -57,8 +57,6 @@ const composeEnvironment = {
   SCRAPER_URL_PROTECTION_SECRET: 'download-flow-url-protection-test-secret-32-bytes',
   CORE_API_ADMIN_PASSWORD: 'Download-flow-admin-test-password-42!',
   CORE_API_DOWNLOAD_OWNER_SECRET: 'download-flow-anonymous-owner-test-secret',
-  SCRAPER_LLM_GROQ_API_KEY: '',
-  SCRAPER_LLM_DEEPSEEK_API_KEY: '',
   SCRAPER_LLM_OPENAI_API_KEY: '',
   CORE_API_REQUIRE_HTTPS: 'false',
   CORE_API_COOKIE_SECURE: 'false',

@@ -720,7 +720,7 @@ async def test_manual_apply_revalidates_and_persists_multiple_encrypted_candidat
         ],
         "ai": {
             "status": "ready",
-            "provider": "groq",
+            "provider": "openai",
             "model": "model-test",
         },
     }
@@ -842,7 +842,7 @@ async def test_manual_apply_revalidates_and_persists_multiple_encrypted_candidat
         if source
     )
     await internal_api.session.refresh(app)
-    assert app.long_description_source == "groq"
+    assert app.long_description_source == "openai"
     assert app.long_description_model == "model-test"
     await internal_api.session.refresh(inspection)
     assert inspection.applied_app_version == app.version
@@ -1015,7 +1015,7 @@ async def test_website_discovery_apply_creates_a_missing_app_when_no_installer_i
         },
         "ai": {
             "status": "ready",
-            "provider": "groq",
+            "provider": "openai",
             "model": "model-test",
         },
         "installerCount": 0,
@@ -1048,7 +1048,7 @@ async def test_website_discovery_apply_creates_a_missing_app_when_no_installer_i
     assert app is not None
     assert app.name == "Example Desktop"
     assert app.official_url == official_url
-    assert app.long_description_source == "groq"
+    assert app.long_description_source == "openai"
     assert app.long_description_en == "Generated English description"
     assert app.winstall_id.startswith("manual.")
     source_ids = list(

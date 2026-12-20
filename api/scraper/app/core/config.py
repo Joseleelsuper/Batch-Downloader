@@ -1,40 +1,11 @@
 """Carga configuración SCRAPER_ y proporciona una instancia validada compartida por el proceso."""
 import os
-from enum import StrEnum
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL, make_url
-
-
-class GroqDescriptionModel(StrEnum):
-    """Restringe los identificadores de modelos alternativos admitidos para enriquecer
-    descripciones con Groq.
-    """
-    
-    GPT_OSS_120B = "openai/gpt-oss-120b"
-
-    GPT_OSS_20B = "openai/gpt-oss-20b"
-
-    QWEN_3_32B = "qwen/qwen3-32b"
-
-    QWEN_3_6_27B = "qwen/qwen3.6-27b"
-
-    QWEN_3_8_27B = "qwen/qwen3.8-27b"
-
-    LLAMA_4_SCOUT = "meta-llama/llama-4-scout-17b-16e-instruct"
-
-    LLAMA_3_1_8B = "llama-3.1-8b-instant"
-
-
-
-DEFAULT_GROQ_DESCRIPTION_FALLBACKS = (
-    GroqDescriptionModel.QWEN_3_8_27B,
-    GroqDescriptionModel.GPT_OSS_20B,
-)
-
 
 
 class Settings(BaseSettings):
@@ -88,12 +59,8 @@ class Settings(BaseSettings):
             milisegundos.
         internal_service_token: Secreto de las rutas internas; vacío nunca autoriza
             peticiones.
-        llm_openai_api_key, llm_groq_api_key, llm_deepseek_api_key: Credenciales opcionales
-            de los proveedores de descripciones.
-        llm_openai_base_url, llm_openai_model: Base de Responses API y modelo prioritario.
-        llm_groq_base_url, llm_deepseek_base_url: Bases de Chat Completions.
-        llm_groq_model, llm_groq_fallback_models, llm_deepseek_model: Modelos principal,
-            alternativos de Groq y de DeepSeek utilizados por el enriquecimiento.
+        llm_openai_api_key: Credencial opcional para generar descripciones con OpenAI.
+        llm_openai_base_url, llm_openai_model: Base de Responses API y modelo de OpenAI.
         llm_max_concurrency, llm_max_apps_per_run: Paralelismo de enriquecimiento y máximo por
             ejecución; cero en el segundo no limita aplicaciones.
         llm_request_timeout_seconds: Espera máxima de respuesta del proveedor, en segundos.
@@ -220,22 +187,6 @@ class Settings(BaseSettings):
     llm_openai_base_url: str = "https://api.openai.com/v1"
 
     llm_openai_model: str = "gpt-6-luna"
-
-    llm_groq_api_key: str = ""
-
-    llm_groq_base_url: str = "https://api.groq.com/openai/v1"
-
-    llm_groq_model: str = "openai/gpt-oss-120b"
-
-    llm_groq_fallback_models: tuple[GroqDescriptionModel, ...] = (
-        DEFAULT_GROQ_DESCRIPTION_FALLBACKS
-    )
-
-    llm_deepseek_api_key: str = ""
-
-    llm_deepseek_base_url: str = "https://api.deepseek.com"
-
-    llm_deepseek_model: str = "deepseek-flash"
 
     llm_max_concurrency: int = 2
 
