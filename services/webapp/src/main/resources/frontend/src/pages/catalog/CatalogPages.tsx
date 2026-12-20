@@ -381,7 +381,7 @@ export function CatalogPage() {
             aria-expanded={mobileFiltersOpen} onClick={() => setMobileFiltersOpen(true)}>
             <SlidersHorizontal size={18} aria-hidden="true" />{t('catalog.filters')}
           </button>
-        </div> : <h1 className="sr-only">{selected?.name ?? t('nav.catalog')}</h1>}
+        </div> : <h1 className="sr-only">{appId && selected && selected.id === selectedId ? selected.name : t('nav.catalog')}</h1>}
         <AppSearchBar
           value={query}
           sort={filters.sort}

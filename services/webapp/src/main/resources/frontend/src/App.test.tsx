@@ -822,7 +822,9 @@ describe('catalog workspace', () => {
     expect(close).toHaveAttribute('aria-expanded', 'true');
     expect(document.getElementById(close.getAttribute('aria-controls')!)).toHaveAttribute('aria-hidden', 'false');
 
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(catalogApp.name);
     fireEvent.click(close);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Catálogo');
 
     expect(screen.getByRole('button', {
       name: 'Mostrar detalles de Aplicación reciente',
