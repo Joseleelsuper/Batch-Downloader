@@ -1,4 +1,5 @@
 import { requestJson } from './http';
+import { invalidateCsrfToken } from './http/csrf';
 import type { AuthUser } from '../types/catalog';
 import type {
   AccountDashboard,
@@ -15,16 +16,19 @@ export async function requestMagicLink(email: string, locale = 'es'): Promise<vo
   });
 }
 
+async function authenticate(path: string, credentials: Record<string, string>): Promise<AuthUser> {
+  const account = await requestJson<AuthUser>(path, { method: 'POST', body: JSON.stringify(credentials) });
+  // Spring Security renueva el CSRF al autenticar la sesión.
+  invalidateCsrfToken();
+  return account;
+}
+
 export function confirmMagicLink(token: string): Promise<AuthUser> {
-  return requestJson<AuthUser>('/api/v1/auth/magic-link/confirm', {
-    method: 'POST', body: JSON.stringify({ token }),
-  });
+  return authenticate('/api/v1/auth/magic-link/confirm', { token });
 }
 
 export function adminLogin(username: string, password: string): Promise<AuthUser> {
-  return requestJson<AuthUser>('/api/v1/admin/auth/login', {
-    method: 'POST', body: JSON.stringify({ username, password }),
-  });
+  return authenticate('/api/v1/admin/auth/login', { username, password });
 }
 
 export async function logout(): Promise<void> {

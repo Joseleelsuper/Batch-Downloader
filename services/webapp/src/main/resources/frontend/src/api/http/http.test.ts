@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { adminLogin, adminLogout, confirmMagicLink, logout } from '../account';
 import { requestJson } from './client';
 import { addCsrfHeader, invalidateCsrfToken, isUnsafeMethod } from './csrf';
 import { ApiRequestError, responseError } from './errors';
@@ -48,6 +49,24 @@ describe('HTTP client', () => {
     expect(headers.get('X-XSRF-TOKEN')).toBe('csrf-1');
     expect(isUnsafeMethod('PATCH')).toBe(true);
     expect(isUnsafeMethod('get')).toBe(false);
+  });
+
+  it.each([
+    ['usuario', () => confirmMagicLink('link'), logout, '/api/v1/auth/logout'],
+    ['administrador', () => adminLogin('admin', 'password'), adminLogout, '/api/v1/admin/auth/logout'],
+  ] as const)('renueva el CSRF de %s antes del primer POST de cierre', async (_, login, signOut, path) => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ token: 'anonymous' }))
+      .mockResolvedValueOnce(jsonResponse({ id: 'account' }))
+      .mockResolvedValueOnce(jsonResponse({ token: 'authenticated' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await login();
+    await signOut();
+
+    expect(fetchMock.mock.calls.slice(2).map(([url]) => url)).toEqual(['/api/v1/auth/csrf', path]);
+    expect(fetchMock.mock.calls[3][1].headers.get('X-XSRF-TOKEN')).toBe('authenticated');
   });
 
   it('respeta FormData y recupera el token desde una cookie codificada', async () => {
