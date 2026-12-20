@@ -311,6 +311,7 @@ describe('account flows', () => {
     expect(screen.getByRole('link', { name: 'Tools' })).toHaveAttribute(
       'href', '/dashboard/bundles/bundle-1/edit',
     );
+    expect(screen.getByText('2 · Público')).toBeInTheDocument();
     first.unmount();
     render(<MemoryRouter><AuthProvider><DashboardPage /></AuthProvider></MemoryRouter>);
     expect(await screen.findByText(t('account.dashboard.failed'))).toBeInTheDocument();
@@ -328,6 +329,7 @@ describe('account flows', () => {
       .mockRejectedValueOnce(new TypeError('offline'));
     const first = render(<MemoryRouter><AuthProvider><AccountBundlesPage /></AuthProvider></MemoryRouter>);
     expect(await screen.findByRole('link', { name: 'Tools' })).toBeInTheDocument();
+    expect(screen.getByText('1 · Privado')).toBeInTheDocument();
     first.unmount();
     render(<MemoryRouter><AuthProvider><AccountBundlesPage /></AuthProvider></MemoryRouter>);
     expect(await screen.findByText(t('account.bundles.failed'))).toBeInTheDocument();
