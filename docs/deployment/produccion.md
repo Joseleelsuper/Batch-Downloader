@@ -67,10 +67,12 @@ dominio público. Sus puertos del host se ligan a `127.0.0.1`.
 
 ## Variables obligatorias
 
-El Compose GHCR no incorpora valores de entorno por defecto ni carga `.env` por servicio. Antes de desplegar esta configuración sobre una instalación existente, añade en Coolify los ajustes nuevos de `.env.example`, conservando los secretos y personalizaciones existentes. Los ajustes obligatorios usan `${VARIABLE:?}`: Compose rechaza tanto su ausencia como un valor vacío. Las entradas que admiten vacío conservan `${VARIABLE?}`. El workflow comprueba los ajustes obligatorios del Compose antes de modificar el commit o el tag de producción; las variables vacías creadas automáticamente por Coolify no sustituyen sus valores de configuración.
+El Compose GHCR no incorpora valores de entorno por defecto ni carga `.env` por servicio. Antes de desplegar esta configuración sobre una instalación existente, compara las claves de Coolify con las de una instalación limpia generada mediante `scripts/init_env.py` y añade solo los ajustes que falten, conservando los secretos y personalizaciones existentes. Los ajustes obligatorios usan `${VARIABLE:?}`: Compose rechaza tanto su ausencia como un valor vacío. Las entradas que admiten vacío conservan `${VARIABLE?}`. El workflow comprueba los ajustes obligatorios del Compose antes de modificar el commit o el tag de producción; las variables vacías creadas automáticamente por Coolify no sustituyen sus valores de configuración.
 
-La aplicación de Coolify debe usar las variables de `.env.example`, secretos
-nuevos y estos valores de producción:
+En una instalación nueva genera las variables con `sh scripts/init-env.sh` o
+`.\scripts\init-env.ps1` y configura en Coolify los valores de la raíz adaptados
+al dominio del servicio. Conserva las credenciales asociadas a volúmenes existentes.
+Para producción ajusta las siguientes variables.
 
 ```dotenv
 APP_PUBLIC_BASE_URL=https://batchdownloader.dev
@@ -163,8 +165,8 @@ y validar las bases con `batch-downloader-verify-restore`. `minio_data` y
 
 La [política de conservación](../privacy-retention.md) conserva el historial mientras
 exista la cuenta y fija un objetivo máximo de 24 horas para copias con datos personales.
-Actualizar el instalador de copias y configurar las nuevas variables de retención de
-`.env.example`: los limpiadores se ejecutan cada minuto y el VPS purga copias cada cinco.
+Actualizar el instalador de copias y configurar las nuevas variables de retención del
+`.env` raíz. Los limpiadores se ejecutan cada minuto y el VPS purga copias cada cinco.
 La purga remota comprueba la edad absoluta de los snapshots y retira bloques sin referencias.
 Revisar por separado el versionado del bucket OCI y los logs del proxy de Coolify.
 

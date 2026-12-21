@@ -10,9 +10,8 @@ def test_companion_entrypoints_apply_latest_migrations_without_manual_targets() 
     entrypoint = (ROOT / "scripts" / "docker-entrypoint.sh").read_text(encoding="utf-8")
     assert "alembic upgrade head" in entrypoint
     for path in (
-        ROOT / ".env.example",
         ROOT / "docker-compose.yml",
-        ROOT.parents[1] / ".env.example",
+        ROOT.parents[1] / "scripts" / "init_env.py",
         ROOT.parents[1] / "docker-compose.ghcr.yml",
     ):
         assert "SCRAPER_ALEMBIC_TARGET" not in path.read_text(encoding="utf-8")

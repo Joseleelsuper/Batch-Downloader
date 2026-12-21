@@ -365,6 +365,11 @@ def validate_ghcr_environment(configuration: Mapping[str, Any], name: str = "ghc
                 "local", "semantic-service", "SEMANTIC_MODEL_OPTIONAL", "true",
             ):
                 continue
+            # Los despliegues anteriores a este ajuste mantienen desactivada la consulta web.
+            if (service in {"scraper-api", "scraper-scheduler"}
+                    and key == "SCRAPER_LLM_OPENAI_WEB_SEARCH_ENABLED"
+                    and value == "${SCRAPER_LLM_OPENAI_WEB_SEARCH_ENABLED:-false}"):
+                continue
             if not isinstance(value, str) or not re.fullmatch(r"\$\{[A-Z0-9_]+:?\?\}", value):
                 errors.append(f"{name}:{service}:{key}: debe exigir una variable del .env raíz")
     return errors
@@ -730,7 +735,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     validate = subparsers.add_parser("validate", help="Valida ambos Compose sin arrancarlos.")
-    validate.add_argument("--env-file", default=".env.example")
+    validate.add_argument("--env-file", default=".env")
     validate.set_defaults(handler=command_validate)
 
     for command, handler in (("status", command_status), ("start", command_start)):

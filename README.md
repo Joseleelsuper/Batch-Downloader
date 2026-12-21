@@ -31,7 +31,7 @@ git clone https://github.com/Joseleelsuper/Batch-Downloader.git
 cd Batch-Downloader
 ```
 
-Ejecuta el inicializador de tu sistema para crear los `.env` que falten a partir de las plantillas.
+Necesitas Python 3.9 o posterior para inicializar los archivos de entorno y Docker con Compose para arrancar los servicios. Ejecuta uno de los dos comandos desde la raíz del proyecto.
 
 **Windows (PowerShell)**
 
@@ -45,9 +45,9 @@ Ejecuta el inicializador de tu sistema para crear los `.env` que falten a partir
 sh ./scripts/init-env.sh
 ```
 
-El `.env` raíz se crea con los valores de desarrollo de `.env.example`. Usa
-secretos propios en producción. Las claves de OpenAI y Resend
-pueden quedar vacías si no se usan esas integraciones.
+Ambos comandos ejecutan [el mismo generador](scripts/init_env.py), que crea el `.env` raíz y los siete archivos de servicio que falten. Los archivos existentes se conservan. Una instalación nueva recibe usuarios técnicos y contraseñas aleatorios para MySQL, PostgreSQL, RabbitMQ y MinIO, además de un usuario para el archivo privado de H2 y secretos independientes para los servicios. Compose distribuye las credenciales compartidas desde la raíz. Los puertos, las bases de datos y el bucket de MinIO mantienen sus nombres y valores previstos.
+
+La administración es opcional. Para habilitarla, configura `CORE_API_ADMIN_PASSWORD` en el archivo raíz antes del arranque. Las claves de OpenAI y Resend se dejan vacías. Guarda los archivos de configuración de forma segura junto con las copias de seguridad. Si pierdes el archivo raíz de una instalación con datos, recupéralo de la copia antes de ejecutar el generador. Las credenciales que solo figuraban en ese archivo no se pueden reconstruir desde los volúmenes.
 
 Arranca el entorno local con Docker Compose.
 
@@ -244,10 +244,10 @@ Todas estas rutas exigen sesión `ADMIN`, salvo el login.
 
 ## Variables de entorno
 
-Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantillas locales y los equivalentes en GHCR cuando difieren.
+Compose GHCR usa el `.env` raíz. Las tablas indican los archivos generados de desarrollo y los nombres equivalentes de GHCR cuando difieren.
 
 <details>
-<summary><strong>Globales</strong> — <code>.env.example</code></summary>
+<summary><strong>Globales</strong> — <code>.env</code></summary>
 
 | Variables | Uso |
 | --- | --- |
@@ -259,13 +259,13 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 | `MINIO_API_HOST_PORT`, `MINIO_CONSOLE_HOST_PORT`, `MINIO_ENDPOINT`, `MINIO_ZIP_BUCKET`, `MINIO_ZIP_QUOTA`, `MINIO_STALE_UPLOADS_EXPIRY`, `MINIO_STALE_UPLOADS_CLEANUP_INTERVAL` | Red, bucket, cuota y limpieza de artefactos. |
 | `MINIO_PROMETHEUS_AUTH_TYPE` | Modo de autenticación de las métricas Prometheus de MinIO. |
 | `APP_PUBLIC_BASE_URL`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NOTIFICATION_TOKEN_ENCRYPTION_KEY`, `SCRAPER_INTERNAL_SERVICE_TOKEN`, `SCRAPER_URL_PROTECTION_SECRET` | URL pública, integraciones y secretos compartidos. |
-| `CORE_API_ADMIN_USERNAME`, `CORE_API_ADMIN_EMAIL`, `CORE_API_ADMIN_PASSWORD`, `CORE_API_DOWNLOAD_OWNER_SECRET` | Bootstrap de administrador y firma de propietarios anónimos. Define `CORE_API_ADMIN_PASSWORD` antes de arrancar: entre 8 caracteres y 72 bytes UTF-8, con mayúscula, minúscula, número y carácter especial. |
+| `CORE_API_ADMIN_USERNAME`, `CORE_API_ADMIN_EMAIL`, `CORE_API_ADMIN_PASSWORD`, `CORE_API_DOWNLOAD_OWNER_SECRET` | Bootstrap de administrador y firma de propietarios anónimos. Si habilitas la administración, usa una contraseña de entre 8 caracteres y 72 bytes UTF-8, con mayúscula, minúscula, número y carácter especial. |
 | `WEBAPP_HOST_PORT`, `CORE_API_HOST_PORT`, `SEMANTIC_SERVICE_HOST_PORT`, `NOTIFICATION_SERVICE_HOST_PORT`, `DOWNLOAD_WORKER_HOST_PORT`, `TRANSLATION_SERVICE_HOST_PORT` | Puertos publicados en el host. |
 
 </details>
 
 <details>
-<summary><strong>Scraper</strong> — <code>api/scraper/.env.example</code></summary>
+<summary><strong>Scraper</strong> — <code>api/scraper/.env</code></summary>
 
 | Variables | Uso |
 | --- | --- |
@@ -287,7 +287,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 </details>
 
 <details>
-<summary><strong>Core API</strong> — <code>services/core-api/.env.example</code></summary>
+<summary><strong>Core API</strong> — <code>services/core-api/.env</code></summary>
 
 | Variables | Uso |
 | --- | --- |
@@ -302,7 +302,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 </details>
 
 <details>
-<summary><strong>Download Worker</strong> — <code>services/download-worker/.env.example</code></summary>
+<summary><strong>Download Worker</strong> — <code>services/download-worker/.env</code></summary>
 
 | Variables | Uso |
 | --- | --- |
@@ -320,7 +320,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 </details>
 
 <details>
-<summary><strong>Notification Service</strong> — <code>services/notification-service/.env.example</code></summary>
+<summary><strong>Notification Service</strong> — <code>services/notification-service/.env</code></summary>
 
 | Variables | Uso |
 | --- | --- |
@@ -332,7 +332,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 </details>
 
 <details>
-<summary><strong>Semantic Service</strong> — <code>services/semantic-service/.env.example</code></summary>
+<summary><strong>Semantic Service</strong> — <code>services/semantic-service/.env</code></summary>
 
 La búsqueda semántica utiliza los vectores vigentes aunque la cobertura sea parcial, sin mezclar coincidencias literales. El indexador sondea el final del scraper cada 300 segundos por defecto y lo procesa también fuera de la ventana nocturna (01:00–07:00, Europe/Madrid); conserva además los barridos de esa ventana para otros cambios. El checkpoint solo avanza cuando termina de indexar o el catálogo está vacío, por lo que los reinicios y fallos se reintentan.
 

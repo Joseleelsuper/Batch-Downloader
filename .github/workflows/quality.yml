@@ -103,7 +103,7 @@ jobs:
               *) ;;
             esac
             case "${file}" in
-              .github/workflows/quality.yml|docker-compose.yml|docker-compose.ghcr.yml|docker-compose.scale.yml|api/scraper/docker-compose.yml|services/*/docker-compose.yml|.env.example|api/scraper/.env*.example|services/*/.env*.example|docker/*|scripts/compose_health.py|scripts/init-env.ps1|scripts/init-env.sh|scripts/tests/*|scripts/deployment/*|services/*/src/main/resources/application.properties)
+              .github/workflows/quality.yml|docker-compose.yml|docker-compose.ghcr.yml|docker-compose.scale.yml|api/scraper/docker-compose.yml|services/*/docker-compose.yml|scripts/init_env.py|docker/*|scripts/compose_health.py|scripts/init-env.ps1|scripts/init-env.sh|scripts/tests/*|scripts/deployment/*|services/*/src/main/resources/application.properties)
                 compose=true
                 ;;
               *) ;;
@@ -115,7 +115,7 @@ jobs:
               *) ;;
             esac
             case "${file}" in
-              .github/workflows/quality.yml|.env.example|docker-compose.yml|docker-compose.ghcr.yml|docker-compose.scale.yml|docker/minio/*|api/scraper/*|services/core-api/*|services/download-worker/*|services/translation-service/*|services/webapp/*|shared/contracts/*|shared/java-contracts/*|scripts/e2e/*)
+              .github/workflows/quality.yml|scripts/init_env.py|scripts/init-env.sh|scripts/init-env.ps1|docker-compose.yml|docker-compose.ghcr.yml|docker-compose.scale.yml|docker/minio/*|api/scraper/*|services/core-api/*|services/download-worker/*|services/translation-service/*|services/webapp/*|shared/contracts/*|shared/java-contracts/*|scripts/e2e/*)
                 download_flow=true
                 ;;
               *) ;;
@@ -316,21 +316,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
-      - name: Prepare example environments for Compose validation
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import shutil
-          for directory in (Path("api/scraper"), Path("services")):
-              for example in directory.rglob(".env*.example"):
-                  shutil.copyfile(example, example.with_suffix(""))
-          PY
+      - name: Generate environments for Compose validation
+        run: sh scripts/init-env.sh
       - name: Render both Compose deployments
         run: |
-          docker compose --env-file .env.example -f docker-compose.yml --profile "*" config --quiet
-          docker compose --env-file .env.example -f docker-compose.ghcr.yml --profile "*" config --quiet
+          docker compose --env-file .env -f docker-compose.yml --profile "*" config --quiet
+          docker compose --env-file .env -f docker-compose.ghcr.yml --profile "*" config --quiet
       - name: Verify Compose health policy and parity
-        run: python scripts/compose_health.py validate --env-file .env.example
+        run: python scripts/compose_health.py validate --env-file .env
       - name: Test Compose health aggregation
         run: python -m unittest discover -s scripts/tests -v
       - name: Test production deployment safeguards
@@ -384,15 +377,8 @@ jobs:
       - name: Install Chromium Headless Shell
         run: node node_modules/playwright/cli.js install --with-deps --only-shell chromium
         working-directory: services/webapp/src/main/resources/frontend
-      - name: Prepare example environments for the isolated Compose project
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import shutil
-          for directory in (Path("api/scraper"), Path("services")):
-              for example in directory.rglob(".env*.example"):
-                  shutil.copyfile(example, example.with_suffix(""))
-          PY
+      - name: Generate environments for the isolated Compose project
+        run: sh scripts/init-env.sh
       - name: Run isolated download and replica recovery scenario
         run: npm run test:download-flow
         working-directory: services/webapp/src/main/resources/frontend
@@ -400,11 +386,13 @@ jobs:
           DOWNLOAD_FLOW_REPLICAS: "2"
           DOWNLOAD_FLOW_COMPOSE_PROJECT: batch-downloader-download-flow-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Remove isolated Compose project and volumes
-        if: always()
+        if: always() && hashFiles('.env') != ''
+        env:
+          SEMANTIC_MODELS_VOLUME_NAME: batch-downloader-download-flow-${{ github.run_id }}-${{ github.run_attempt }}_semantic_models
         run: >-
           docker compose
           --project-name batch-downloader-download-flow-${{ github.run_id }}-${{ github.run_attempt }}
-          --env-file .env.example -f docker-compose.yml
+          --env-file .env -f docker-compose.yml
           down --volumes --remove-orphans
 
   sonar:
