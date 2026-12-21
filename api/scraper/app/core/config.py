@@ -61,6 +61,7 @@ class Settings(BaseSettings):
             peticiones.
         llm_openai_api_key: Credencial opcional para generar descripciones con OpenAI.
         llm_openai_base_url, llm_openai_model: Base de Responses API y modelo de OpenAI.
+        llm_openai_web_search_enabled: Permite usar la búsqueda web al generar descripciones.
         llm_max_concurrency, llm_max_apps_per_run: Paralelismo de enriquecimiento y máximo por
             ejecución; cero en el segundo no limita aplicaciones.
         llm_request_timeout_seconds: Espera máxima de respuesta del proveedor, en segundos.
@@ -187,6 +188,8 @@ class Settings(BaseSettings):
     llm_openai_base_url: str = "https://api.openai.com/v1"
 
     llm_openai_model: str = "gpt-6-luna"
+
+    llm_openai_web_search_enabled: bool = False
 
     llm_max_concurrency: int = 2
 

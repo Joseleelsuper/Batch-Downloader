@@ -119,7 +119,8 @@ def test_english_description_is_indexed_for_semantic_search() -> None:
 
 @pytest.mark.asyncio
 @respx.mock
-async def test_openai_responses_supports_web_search() -> None:
+async def test_openai_responses_supports_web_search(monkeypatch) -> None:
+    monkeypatch.setenv("SCRAPER_LLM_OPENAI_WEB_SEARCH_ENABLED", "true")
     route = respx.post("https://api.openai.com/v1/responses").mock(return_value=httpx.Response(
         200, json={"status": "completed", "output": [
             {"type": "reasoning", "summary": []},
@@ -148,6 +149,29 @@ async def test_openai_responses_supports_web_search() -> None:
     assert result.description == "Descripción válida."
     assert result.description_en == "Valid description."
     assert len(respx.calls) == 1
+
+
+@pytest.mark.asyncio
+@respx.mock
+@pytest.mark.parametrize("enabled", [None, "false"])
+async def test_openai_omits_web_search_by_default_or_when_disabled(monkeypatch, enabled) -> None:
+    key = "SCRAPER_LLM_OPENAI_WEB_SEARCH_ENABLED"
+    if enabled is None:
+        monkeypatch.delenv(key, raising=False)
+    else:
+        monkeypatch.setenv(key, enabled)
+    route = respx.post("https://api.openai.com/v1/responses").mock(return_value=httpx.Response(
+        200, json={"status": "completed", "output": [
+            {"type": "message", "content": [{"type": "output_text", "text":
+                '{"long_description_es":"Descripción válida.","long_description_en":"Valid."}'}]},
+        ]},
+    ))
+    await AppDescriptionLLMClient(Settings(
+        _env_file=None, llm_openai_api_key="openai-key",
+    ), rate_limiter=NoopRateLimiter()).generate({"name": "Vendor App"})
+    payload = json.loads(route.calls[0].request.content)
+    assert "tools" not in payload
+    assert "búsqueda web" not in payload["instructions"]
 
 
 @pytest.mark.asyncio

@@ -276,6 +276,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 | `SCRAPER_SCRAPE_CONCURRENCY`, `SCRAPER_CPU_THREAD_WORKERS`, `SCRAPER_SCHEDULER_TIMEZONE`, `SCRAPER_SCHEDULER_HOUR`, `SCRAPER_SCHEDULER_MINUTE`, `SCRAPER_RUN_ON_STARTUP`, `SCRAPER_SCRAPE_MAX_APPS`, `SCRAPER_SCRAPE_APP_TIMEOUT_SECONDS` | Workers, horario y alcance de cada barrido. |
 | `SCRAPER_WORKER_HEARTBEAT_INTERVAL_SECONDS`, `SCRAPER_WORKER_HEARTBEAT_STALE_SECONDS`, `SCRAPER_WORKER_FAILURE_THRESHOLD` | Salud de scheduler y workers. |
 | `SCRAPER_LLM_OPENAI_API_KEY`, `SCRAPER_LLM_OPENAI_BASE_URL`, `SCRAPER_LLM_OPENAI_MODEL` | Credencial opcional, URL y modelo de OpenAI para generar descripciones. |
+| `SCRAPER_LLM_OPENAI_WEB_SEARCH_ENABLED` | Permite a OpenAI buscar en la web al generar descripciones. Por defecto, `false`. |
 | `SCRAPER_LLM_MAX_CONCURRENCY`, `SCRAPER_LLM_MAX_APPS_PER_RUN`, `SCRAPER_LLM_REQUEST_TIMEOUT_SECONDS` | Límites de generación de descripciones. |
 | `SCRAPER_DATABASE_HOST`, `SCRAPER_DATABASE_PORT`, `SCRAPER_DATABASE_POOL_TIMEOUT_SECONDS`, `SCRAPER_DATABASE_POOL_RECYCLE_SECONDS` | Conexión MySQL, tiempo de espera y reciclaje de conexiones. |
 | `SCRAPER_DATABASE_POOL_MAX`, `SCRAPER_DATABASE_MAX_OVERFLOW` | Tamaño y conexiones extra de `scraper-api` en Compose local (4+2). |

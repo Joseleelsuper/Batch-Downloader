@@ -50,8 +50,10 @@ El modelo predeterminado es `gpt-6-luna`. En Compose, declara `SCRAPER_LLM_OPENA
 Si la clave está vacía, la generación queda desactivada.
 No se crean claves ni se realizan regeneraciones durante la configuración.
 
-OpenAI puede usar `web_search` de Responses API para confirmar la identidad de la
-aplicación o contrastar datos. Las consultas usan el nombre y el editor públicos.
+La búsqueda web está desactivada por defecto. Con
+`SCRAPER_LLM_OPENAI_WEB_SEARCH_ENABLED=true`, OpenAI puede usar `web_search` para
+confirmar la identidad de la aplicación o contrastar datos. El prompt pide limitar
+las consultas al nombre y al editor públicos.
 Las descripciones se redactan a partir del contexto del catálogo o de las
 inspecciones y de conocimientos fiables, y conservan el formato bilingüe sin URL.
 El prompt evita conjeturas y permite textos breves sin relleno.
