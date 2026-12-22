@@ -89,6 +89,17 @@ npm --prefix services/webapp/src/main/resources/frontend test -- --run
 python -m unittest discover -s scripts/tests -v
 ```
 
+### Manual de usuario
+
+El [manual de Batch Downloader](docs/tfg/manual_usuario.tex) incluye las capturas del catálogo, la preparación de descargas, las colecciones y la administración. Para generar solo el manual con LaTeX, ejecuta desde la raíz del proyecto lo siguiente.
+
+```bash
+cd docs/tfg
+latexmk -pdf -outdir=build manual_usuario.tex
+```
+
+La compilación conjunta desde Batch-Downloader-Memoria también guarda el manual junto a la memoria y los anexos. La [demostración en vídeo](docs/tfg/Batch-Downloader.mp4) está disponible sin conexión.
+
 ### Ensayos del TFG
 
 Las [herramientas de los anexos D y F](scripts/tfg/) preparan la demostración de búsqueda semántica y permiten repetir las pruebas de búsqueda, descarga y navegación del scraper. Para recalcular los resultados guardados sin acceder a la red, descomprime la entrega y ejecuta desde la raíz de la aplicación con Python 3.10 o posterior.
