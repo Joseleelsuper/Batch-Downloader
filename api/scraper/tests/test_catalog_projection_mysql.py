@@ -126,6 +126,12 @@ def test_mysql_projection_backfill_triggers_rollback_and_repair(
                     )
                 )
                 assert datetime_precision == 6
+                retention_index = await session.scalar(text(
+                    "SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) "
+                    "FROM information_schema.statistics WHERE TABLE_SCHEMA = DATABASE() "
+                    "AND TABLE_NAME='resolver_logs' AND INDEX_NAME='ix_resolver_logs_created_id'"
+                ))
+                assert retention_index == "created_at,id"
                 await assert_counters(session, 1, 1, 0, 0)
                 await session.execute(
                     text(
