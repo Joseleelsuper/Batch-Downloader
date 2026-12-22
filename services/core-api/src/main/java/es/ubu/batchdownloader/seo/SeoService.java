@@ -311,9 +311,9 @@ public class SeoService {
         if (!CATALOG_PATH.equals(uri.getPath()) || !INDEX.equals(metadata.robots())) return "";
         int page = catalogPage(uri.toString());
         var apps = repository.listing(page);
-        String html = CatalogContent.listingHtml(apps);
+        String html = CatalogContent.listingHtml(apps.subList(0, Math.min(12, apps.size())));
         if (page > 1) html += "<a href=\"/catalog" + (page == 2 ? "" : "?page=" + (page - 1)) + "\">Anterior</a> ";
-        if (apps.size() == 12 && (long) page * 12 < repository.catalogAvailableCount()) {
+        if (apps.size() > 12) {
             html += "<a href=\"/catalog?page=" + (page + 1) + "\">Siguiente</a>";
         }
         return html;

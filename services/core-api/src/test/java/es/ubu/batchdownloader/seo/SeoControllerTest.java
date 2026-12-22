@@ -223,7 +223,11 @@ class SeoControllerTest {
         for (int index = 0; index < 12; index++) {
             insertApp(UUID.randomUUID(), "extra-" + index, "Extra " + index, "Disponible", "active");
         }
+        String first = service.html(service.resolve("/catalog").metadata());
+        assertThat(first).contains("Siguiente").containsOnlyOnce("page=2");
+        assertThat(first.split("<li><a href=", -1)).hasSize(13);
         var second = service.resolve("/catalog?page=2&searchMode=semantic").metadata();
+        assertThat(service.html(second)).contains("Anterior").doesNotContain("Siguiente");
         assertThat(second.robots()).isEqualTo("index, follow");
         assertThat(second.canonicalUrl()).isEqualTo("https://batchdownloader.dev/catalog?page=2");
         assertThat(second.title()).contains("página 2");

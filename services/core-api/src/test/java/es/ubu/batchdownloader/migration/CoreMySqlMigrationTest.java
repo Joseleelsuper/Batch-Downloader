@@ -153,7 +153,21 @@ class CoreMySqlMigrationTest {
         flyway.migrate();
         v28.validate();
         try (Connection connection = connection(); Statement statement = connection.createStatement()) {
-            assertThat(flywayVersion(connection)).isEqualTo("29");
+            assertThat(flywayVersion(connection)).isEqualTo("30");
+            try (ResultSet indexes = statement.executeQuery("""
+                    SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index)
+                    FROM information_schema.statistics
+                    WHERE table_schema = DATABASE() AND table_name = 'software_apps'
+                      AND index_name IN ('ix_apps_available_downloads', 'ix_apps_available_updated')
+                    GROUP BY index_name ORDER BY index_name
+                    """)) {
+                assertThat(indexes.next()).isTrue();
+                assertThat(indexes.getString(1)).isEqualTo(
+                        "app_status,catalog_status,download_count,normalized_name,id");
+                assertThat(indexes.next()).isTrue();
+                assertThat(indexes.getString(1)).isEqualTo(
+                        "app_status,catalog_status,catalog_review_priority,updated_at,normalized_name,id");
+            }
             try (ResultSet rows = statement.executeQuery("""
                     SELECT
                         (SELECT COUNT(*) FROM pending_magic_link_requests),

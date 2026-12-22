@@ -58,7 +58,7 @@ public class SeoRepository {
         return entries("""
                 SELECT id, name FROM software_apps
                 WHERE app_status = 'active' AND catalog_status = 'available'
-                ORDER BY download_count DESC, normalized_name, id LIMIT 12 OFFSET ?
+                ORDER BY download_count DESC, normalized_name, id LIMIT 13 OFFSET ?
                 """, (page - 1) * 12L);
     }
 
