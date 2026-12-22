@@ -11,7 +11,7 @@ dependencies = [
   "pydantic-settings==2.16.2",
   "sentence-transformers==5.7.0",
   "torch==2.15.0",
-  "transformers==5.21.0",
+  "transformers==5.25.0",
   "uvicorn==0.54.0",
   "websockets==15.0.1",
 ]
