@@ -139,13 +139,19 @@ async def test_scheduler_uses_requested_schedule_and_exits_on_supervisor_failure
     monkeypatch.setattr(worker, "ContentEnrichmentSupervisor", SupervisorStub)
     monkeypatch.setattr(worker, "persist_scheduler_heartbeat", no_op)
     monkeypatch.setattr(worker, "recover_scheduler_runs", no_op)
-    monkeypatch.setattr(worker, "prune_retained_records", no_op)
+    prune = AsyncMock()
+    monkeypatch.setattr(worker, "prune_retained_records", prune)
+    before = datetime.now(ZoneInfo("UTC"))
 
     with pytest.raises(RuntimeError, match="supervisor stopped"):
         await worker.run_scheduler()
 
     assert scheduler_stopped == [True]
     assert scheduler_timezones == ["Europe/Madrid"]
+    prune.assert_not_awaited()
+    retention = next(job for job in scheduled_jobs if job["id"] == "scraper-retention")
+    assert retention["hours"] == 6
+    assert retention["next_run_time"] >= before + timedelta(minutes=30)
     cron_jobs = [job for job in scheduled_jobs if job["trigger"] == "cron"]
     assert [(job["id"], job["day_of_week"], job["hour"], job["minute"]) for job in cron_jobs] == [
         ("incremental-winstall-scrape", "mon-thu,sat-sun", 3, 0),

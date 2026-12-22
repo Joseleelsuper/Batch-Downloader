@@ -12,6 +12,7 @@ import argparse
 import asyncio
 import uuid
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from functools import partial
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -687,7 +688,6 @@ async def run_scheduler() -> None:
     recovered = await recover_scheduler_runs()
     if recovered:
         logger.warning("scrape_running_locks_recovered", recovered=recovered)
-    await prune_retained_records()
     scheduler = AsyncIOScheduler(timezone=settings.scheduler_zoneinfo)
     scheduler.add_job(
         enqueue_scrape_request,
@@ -708,6 +708,7 @@ async def run_scheduler() -> None:
         prune_retained_records,
         trigger="interval",
         hours=6,
+        next_run_time=datetime.now(UTC) + timedelta(minutes=30),
         id="scraper-retention",
         replace_existing=True,
         max_instances=1,
