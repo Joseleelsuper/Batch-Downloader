@@ -91,14 +91,7 @@ python -m unittest discover -s scripts/tests -v
 
 ### Manual de usuario
 
-El [manual de Batch Downloader](docs/tfg/manual_usuario.tex) incluye las capturas del catálogo, la preparación de descargas, las colecciones y la administración. Para generar solo el manual con LaTeX, ejecuta desde la raíz del proyecto lo siguiente.
-
-```bash
-cd docs/tfg
-latexmk -pdf -outdir=build manual_usuario.tex
-```
-
-La compilación conjunta desde Batch-Downloader-Memoria también guarda el manual junto a la memoria y los anexos. La [demostración en vídeo](docs/tfg/Batch-Downloader.mp4) está disponible sin conexión.
+El [repositorio de la memoria](https://github.com/Joseleelsuper/Batch-Downloader-Memoria) contiene el manual de usuario, sus capturas y las instrucciones para compilarlo. La [demostración en vídeo](docs/tfg/Batch-Downloader.mp4) está disponible sin conexión.
 
 ### Ensayos del TFG
 
