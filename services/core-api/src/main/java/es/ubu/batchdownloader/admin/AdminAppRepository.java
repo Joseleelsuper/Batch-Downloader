@@ -12,6 +12,7 @@ import es.ubu.batchdownloader.common.ConflictException;
 import es.ubu.batchdownloader.common.UuidBytes;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -264,7 +265,8 @@ public class AdminAppRepository {
                 "SELECT winstall_id FROM software_apps WHERE id = ? FOR UPDATE",
                 String.class,
                 UuidBytes.fromUuid(appId));
-        LocalDateTime now = LocalDateTime.now(clock);
+        // El scraper guarda los vencimientos como DATETIME en UTC, sin zona horaria.
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         List<byte[]> workIds = jdbc.query(
                 """
                 SELECT id, status, lease_expires_at
@@ -276,10 +278,10 @@ public class AdminAppRepository {
                 FOR UPDATE
                 """,
                 (rs, rowNum) -> {
-                    java.sql.Timestamp leaseExpiresAt = rs.getTimestamp("lease_expires_at");
+                    LocalDateTime leaseExpiresAt = rs.getObject("lease_expires_at", LocalDateTime.class);
                     if ("in_progress".equals(rs.getString("status"))
                             && leaseExpiresAt != null
-                            && leaseExpiresAt.toLocalDateTime().isAfter(now)) {
+                            && leaseExpiresAt.isAfter(now)) {
                         throw new ConflictException(
                                 "app_processing",
                                 "La aplicación se está procesando. Espera a que termine y reintenta el borrado.");

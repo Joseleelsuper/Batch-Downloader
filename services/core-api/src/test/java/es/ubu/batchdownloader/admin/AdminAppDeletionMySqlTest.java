@@ -8,9 +8,10 @@ import static org.mockito.Mockito.when;
 import es.ubu.batchdownloader.catalog.CatalogRepository;
 import es.ubu.batchdownloader.common.ConflictException;
 import es.ubu.batchdownloader.common.UuidBytes;
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -30,7 +31,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class AdminAppDeletionMySqlTest {
     @Container
     private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.13.1");
-    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-25T12:00:00Z"), ZoneOffset.UTC);
+    // Las 02:30 UTC son válidas aunque ese día las 02:30 locales no existan en Madrid.
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-03-29T02:30:00Z"), ZoneId.of("Europe/Madrid"));
     private static JdbcTemplate jdbc;
     private static TransactionTemplate transactions;
     private AdminAppRepository repository;
@@ -84,6 +86,16 @@ class AdminAppDeletionMySqlTest {
     }
 
     @Test
+    void allowsDeletionAtTheExactUtcExpiration() {
+        UUID selected = app("Expired.App");
+        work("filter_scraper", "Expired.App", "in_progress", CLOCK.instant());
+
+        transactions.executeWithoutResult(status -> repository.delete(selected.toString()));
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM scraper_work_items", Integer.class)).isZero();
+    }
+
+    @Test
     void rejectsAnActiveLeaseAndKeepsTheAppAndItsQueueIntact() {
         UUID selected = app("Microsoft.Promptflow");
         work("searcher_filter", "Microsoft.Promptflow", "queued", null);
@@ -122,6 +134,6 @@ class AdminAppDeletionMySqlTest {
     private void work(String queue, String packageId, String status, Instant leaseExpiresAt) {
         jdbc.update("INSERT INTO scraper_work_items VALUES (?, ?, ?, ?, ?)",
                 UuidBytes.fromUuid(UUID.randomUUID()), queue, packageId, status,
-                leaseExpiresAt == null ? null : Timestamp.from(leaseExpiresAt));
+                leaseExpiresAt == null ? null : LocalDateTime.ofInstant(leaseExpiresAt, ZoneOffset.UTC));
     }
 }
