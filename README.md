@@ -76,32 +76,9 @@ Sustituye `core-api` por cualquier nombre devuelto por `docker compose config --
 
 ## Tests
 
-[![Mapa de pruebas por componente y área. De 1.610 casos, 1.606 pasaron, uno falló en Core API y tres se omitieron en Scripts.](assets/tests-treemap.svg)](assets/tests-treemap.svg)
+[![Hierarchical Treemap de las pruebas](assets/tests-treemap.svg)](assets/tests-treemap.svg)
 
 El área de cada bloque representa el número de pruebas. Dentro de cada componente, las franjas claras identifican áreas funcionales y los espacios en blanco separan archivos. Cada celda corresponde a un caso, incluidas las variantes de las pruebas parametrizadas.
-
-<details>
-<summary>Resultados por componente y alcance de la ejecución local del 24/12/2026</summary>
-
-El mapa recoge los resultados de JUnit, pytest, Vitest, unittest y Bats en la revisión `90ee0045`. El scraper, Core API y la web reúnen 1.231 casos (76,5 %). Quedan fuera los escenarios independientes de [Playwright](services/webapp/src/main/resources/frontend/scripts/e2e/) y las [pruebas de carga con k6](tst/load/).
-
-| Componente | Archivos | Pruebas | Correctas | Fallidas | Omitidas |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| [Scraper](api/scraper/tests/) | 40 | 476 | 476 | 0 | 0 |
-| [Core API](services/core-api/src/test/java/) | 75 | 383 | 382 | 1 | 0 |
-| [Webapp](services/webapp/src/main/resources/frontend/) | 57 | 372 | 372 | 0 | 0 |
-| [Download Worker](services/download-worker/src/test/java/) | 31 | 128 | 128 | 0 | 0 |
-| [Scripts](scripts/) | 16 | 111 | 108 | 0 | 3 |
-| [Búsqueda semántica](services/semantic-service/tests/) | 12 | 75 | 75 | 0 | 0 |
-| [Notificaciones](services/notification-service/src/test/java/) | 14 | 45 | 45 | 0 | 0 |
-| [Traducción](services/translation-service/src/test/java/) | 5 | 15 | 15 | 0 | 0 |
-| [Contratos Java](shared/java-contracts/src/test/java/) | 2 | 5 | 5 | 0 | 0 |
-| **Total** | **252** | **1.610** | **1.606** | **1** | **3** |
-
-- La [prueba de borrado de una aplicación](services/core-api/src/test/java/es/ubu/batchdownloader/admin/AdminAppDeletionMySqlTest.java#L69) falló con la JVM en `Europe/Madrid`. Al repetir la clase en UTC pasaron sus tres casos. El mapa conserva el resultado inicial.
-- Se omitieron la [integración con Restic](scripts/tests/test_backup_retention.py) por requerir Linux con permisos de administrador y las [pruebas nativas de Arch y RPM](scripts/linux-installer/tests/test_native.py) porque el instalador se probó en Debian.
-
-</details>
 
 > [!Note]
 > Los comandos asumen que las dependencias Python y Node ya están instaladas. Maven se ejecuta en Docker para no exigir una instalación local.
