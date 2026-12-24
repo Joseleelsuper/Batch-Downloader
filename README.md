@@ -80,12 +80,11 @@ Sustituye `core-api` por cualquier nombre devuelto por `docker compose config --
 
 El área de cada bloque representa el número de pruebas. Dentro de cada componente, las franjas claras identifican áreas funcionales y los espacios en blanco separan archivos. Cada celda corresponde a un caso, incluidas las variantes de las pruebas parametrizadas.
 
-[Quality gate](https://github.com/Joseleelsuper/Batch-Downloader/actions/workflows/quality.yml) actualiza el mapa con cada push o ejecución manual en `main` y `development`. Las celdas atenuadas conservan el último resultado disponible en esa rama. En las PR, el mapa se puede descargar desde el artefacto `tests-treemap`.
+
+### Todos los tests
 
 > [!Note]
 > Los comandos asumen que las dependencias Python y Node ya están instaladas. Maven se ejecuta en Docker para no exigir una instalación local.
-
-### Todos los tests
 
 ```powershell
 docker run --rm -v "${PWD}:/workspace" -w /workspace maven:3.9.16-eclipse-temurin-25 sh -c 'sh scripts/java/install-temurin.sh && sh scripts/java/distrust-emudhra.sh mvn "$@"' -- -B test
@@ -94,20 +93,6 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace maven:3.9.16-eclipse-temuri
 npm --prefix services/webapp/src/main/resources/frontend test -- --run
 python -m unittest discover -s scripts/tests -v
 ```
-
-### Manual de usuario
-
-El [repositorio de la memoria](https://github.com/Joseleelsuper/Batch-Downloader-Memoria) contiene el manual de usuario, sus capturas y las instrucciones para compilarlo. La [demostración en vídeo](docs/tfg/Batch-Downloader.mp4) está disponible sin conexión.
-
-### Ensayos del TFG
-
-Las [herramientas de los anexos D y F](scripts/tfg/) preparan la demostración de búsqueda semántica y permiten repetir las pruebas de búsqueda, descarga y navegación del scraper. Para recalcular los resultados guardados sin acceder a la red, descomprime la entrega y ejecuta desde la raíz de la aplicación con Python 3.10 o posterior.
-
-```console
-python scripts/tfg/resumir_ensayos.py
-```
-
-Por defecto, los scripts leen los registros de `../Batch-Downloader-Memoria/data/ensayo_2026_12`. Si los repositorios están en directorios distintos, indica la ruta de esa carpeta mediante `--datos`. El README de la memoria explica cómo ejecutar los ensayos desde un clon independiente de la revisión original sin modificar los resultados guardados.
 
 ### Tests de un servicio
 
