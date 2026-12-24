@@ -1,51 +1,50 @@
-# Batch Downloader: instrucciones para agentes
+# Guía para agentes de Batch Downloader
 
-## Ramas y pull requests
+Crea ramas desde `development` y dirige los PR a esa rama. Promueve `development` a `main` solo por PR a petición del usuario. En `main`, la [publicación en GHCR](workflows/publish-ghcr.yml) activa el [despliegue](workflows/deploy-production.yml) si tiene éxito.
 
-- Crea las ramas de trabajo desde `development` y dirige todos sus PR a `development`, nunca directamente a `main`.
-- La promoción a `main` se realiza únicamente mediante un PR de `development` a `main`, cuando el usuario lo solicite.
+## Arranque desde la raíz
 
-## Arquitectura y flujo
+- `./scripts/init-env.ps1` o `sh scripts/init-env.sh` invocan [init_env.py](../scripts/init_env.py). Solo crean los `.env` ausentes. Si falta el `.env` raíz de una instalación con datos, restaura la copia antes de generar credenciales.
+- Conecta cada nueva variable del generador en el Compose del servicio incluido por `docker-compose.yml` y en `docker-compose.ghcr.yml`. Actualiza los `.env` existentes por separado.
+- Comprueba la paridad con `python scripts/compose_health.py validate --env-file .env`. Tras `docker compose up --build`, diagnostica las descargas con `python scripts/compose_health.py status --require downloads`.
 
-- Monorepo políglota: reactor Maven (`shared/java-contracts`, `core-api`, `download-worker`, `notification-service`, `translation-service`), FastAPI/scheduler en `api/scraper`, servicio Python de embeddings en `services/semantic-service` y React/Vite en `services/webapp/src/main/resources/frontend`.
-- `webapp` sirve React con Nginx; `/api/v1` pasa por Core salvo `/api/v1/locales/**`, dirigido a Translation (`services/webapp/nginx.conf`). En desarrollo, Vite usa `:5173` y proxy `/api` a Core `:8081`. Scraper y Semantic requieren `X-Internal-Service-Token` bajo `/internal/v1/**`; no los llames desde React.
-- MySQL es la autoridad del catálogo y de Core. Alembic (`api/scraper/alembic/versions`) evoluciona catálogo/pipeline; Flyway (`services/core-api/src/main/resources/db/migration`) evoluciona identidad, bundles, jobs y outbox. No cruces propietarios en una migración.
-- El inbox del worker también se comparte en MySQL, con migraciones propias en `services/download-worker/src/main/resources/db/worker-migration` e historial `download_worker_schema_history`. Para réplicas en un servidor, conserva el volumen temporal común y su fichero `.worker-execution.lock`: sus regiones excluyen escritores y limpiadores del mismo trabajo y limitan los empaquetados de todo el servidor. Véase `docs/deployment/escalado-local.md`.
-- El scraper separa FastAPI de `scraper-scheduler`: sus etapas persistentes usan leases, reintentos y parada cooperativa. Reutiliza `WinstallClient`, `DownloadValidator` y `safe_http.py`; no dupliques resolución, SSRF o validación de binarios.
-- Descargas: Core guarda job+items en FIFO y reserva su pico dentro de 10 GiB antes de publicar al outbox → RabbitMQ transporta IDs → el worker resuelve JIT, descarga y empaqueta → MinIO guarda `jobs/{jobId}/bundle.zip` → eventos idempotentes actualizan Core → Core entrega streaming `200/206` autorizado. La reserva solo se libera tras confirmar el borrado. Véase `services/download-worker/README.md`.
-- Los items terminan por separado; `PACKAGING` cubre el ZIP real y `READY|PARTIAL|MANUAL_ONLY` son descargables. Conserva la alternativa manual: solo crea `.url` para fallos aceptados con página oficial HTTPS pública.
-- Las cuentas `USER` acceden por magic link; `ADMIN` conserva contraseña (`src/api/account.ts` del frontend). Core publica `notification.email.requested`; Notification consume con inbox idempotente y entrega solo `MAGIC_LINK` a Resend (`ResendNotificationSender`), instrumentado por `MeteredNotificationSender`.
-- PostgreSQL/pgvector es una proyección reconstruible. `services/semantic-service/app/indexer.py` sondea documentos y finales del Scraper cada 300 s, también fuera de la ventana nocturna; `bundle_indexer.py` sincroniza metadatos de bundles públicos/oficiales desde Core por revisión. Conserva resultados semánticos con cobertura parcial, sin mezclarlos con coincidencias léxicas; MySQL aplica filtros, facetas, paginación y orden. Ausencia de vectores, errores o truncamiento activan respaldo léxico; indexaciones incompletas no avanzan el checkpoint.
-- `docker-compose.yml` construye imágenes locales; `docker-compose.ghcr.yml` consume GHCR. `scripts/compose_health.py` define paridad, dependencias y capacidades (`base`, `downloads`, `semantic`, `notifications`, `translations`, `background`).
+## Servicios y contratos
 
-## Invariantes y convenciones
+- React está en `services/webapp/src/main/resources/frontend`. Vite (`:5173`) envía `/api` a Core (`:8081`). [Nginx](../services/webapp/nginx.conf) deriva `/api/v1/locales/` a Translation y desactiva el búfer para SSE y ZIP.
+- Usa `src/api/http/client.ts` (`requestJson`) para sesión, CSRF y errores. `BATCH_DOWNLOAD_OWNER` es la cookie HttpOnly del propietario anónimo. Reserva `/internal/v1/` y `X-Internal-Service-Token` para servicios.
+- Sincroniza [OpenAPI](../shared/contracts/openapi/batch-downloader-api.yaml), controladores y clientes de `src/api/`. El contrato `batch-downloader-ai-api.json` es de lectura anónima. [test_http_contract.py](../scripts/quality/tests/test_http_contract.py) compara rutas, roles y CSRF.
+- En Core (Spring Boot) respeta [ArchitectureRulesTest](../services/core-api/src/test/java/es/ubu/batchdownloader/architecture/ArchitectureRulesTest.java). En `downloads` e `identity` mantén el dominio sin frameworks y usa puertos desde la aplicación sin importar adaptadores.
+- Al cambiar RabbitMQ sincroniza [AsyncAPI](../shared/contracts/asyncapi/messaging.yaml), `shared/contracts/schemas/`, productores y consumidores. Conserva `eventId`, `schemaVersion`, `correlationId` y la deduplicación del inbox.
+- `USER` accede por enlace y `ADMIN` con contraseña. Core usa `NotificationTokenEnvelope` de `shared/java-contracts` en `notification.email.requested`. Notification solo envía `MAGIC_LINK` por Resend.
+- Edita las [traducciones](../services/translation-service/locales/README.md) en `template/`, `es/` y `en/` con archivos homónimos y claves idénticas, sin duplicados entre páginas. Vite usa `@batch-locales` y Maven genera `target/compiled-locales`.
 
-- Distingue estado de cola, estado público y fuente resuelta. El catálogo solo persiste `available|review|missing`; `unresolved` es el filtro `review OR missing` y `pending` es interno. `catalog_status`/`catalog_counters` son proyecciones mantenidas por triggers; prueba cambios con MySQL real (`test_catalog_projection_mysql.py`).
-- El catálogo es server-side y `operatingSystems` usa OR. Las descargas automáticas requieren fuente `VALIDATED`, sin caducar solo por antigüedad y revalidada por el worker; un job también admite items manuales con página oficial segura (`DownloadJobServiceTest.createsManualItemsForAppsWithoutVerifiedInstaller`). Conserva `sourceRef` individual y `sourceSelections` por aplicación; una elección exacta no disponible produce `selected_source_unavailable`.
-- En Core conserva los límites hexagonales de `downloads` e `identity`: dominio sin frameworks y aplicación sin imports de infraestructura (`ArchitectureRulesTest`).
-- Inspección manual y alta desde web oficial entran siempre por Core admin: cifra URLs, encola solo IDs, mantén `preview` sin escrituras y haz que `apply` revalide y publique en una transacción.
-- Para cambios HTTP sincroniza `shared/contracts/openapi/batch-downloader-api.yaml`, controladores, clientes/tipos TypeScript y pruebas. Para RabbitMQ sincroniza `shared/contracts/asyncapi/messaging.yaml`, JSON Schemas, productores y consumidores; conserva `eventId`, `schemaVersion`, `correlationId` e inbox/outbox idempotentes.
-- Las traducciones viven en `services/translation-service/locales/{template,es,en}`: archivos homónimos, mismas claves, sin duplicados entre páginas. Vite las importa con `@batch-locales`: conserva el acceso al monorepo al montar el frontend. Maven genera `services/translation-service/target/compiled-locales`; Translation consume ese resultado.
-- Reutiliza `requestJson` de `src/api/http/client.ts` del frontend para credenciales, CSRF y errores; `GET /api/v1/auth/csrf` prepara las mutaciones. La cookie anónima `BATCH_DOWNLOAD_OWNER` es HttpOnly. No registres URLs resueltas/firmadas, cookies, tokens, prompts/respuestas LLM ni contenido de instaladores.
-- Declara la configuración global, los secretos aleatorios y los ajustes de cada servicio en `scripts/init_env.py` y conecta las variables en ambos Compose. Usa `scripts/init-env.ps1` o `scripts/init-env.sh` para crear los `.env` ausentes y añade a los archivos existentes las variables nuevas que hagan falta. Evita añadir DSN completos como `SCRAPER_DATABASE_URL`.
-- Java requiere 25/Maven 3.9; conserva los scripts `scripts/java/install-temurin.sh` y `distrust-emudhra.sh` de los builds. Cada módulo Mockito declara su `mockito.javaagent`. El scraper de producción utiliza CPython 3.14 estándar. Mantén las sesiones, clientes y locks mutables en su bucle asíncrono.
-- Semantic trabaja offline (`local_files_only`, `trust_remote_code=False`, `safetensors`) con un único modelo en `/models/current` y manifiesto obligatorio `batch-model.json`; cambiarlo requiere reiniciar los servicios semánticos. Sus SQL en `services/semantic-service/migrations` se aplican al arrancar, con checksum y advisory lock (`app/database.py`).
+## Catálogo y búsqueda
+
+- MySQL es la fuente de verdad. [Alembic](../api/scraper/alembic/versions) mantiene catálogo y colas. Flyway separa [identidad, bundles, trabajos y outbox](../services/core-api/src/main/resources/db/migration) del [inbox del worker](../services/download-worker/src/main/resources/db/worker-migration). Crea índices donde se define la columna.
+- El scraper guarda `DATETIME` en UTC sin zona ([utc_now](../api/scraper/app/core/time.py)). Al leer `lease_expires_at` en Core, sigue `AdminAppRepository` y compara `LocalDateTime` con el reloj en UTC.
+- Mantén `scraper-scheduler` separado de FastAPI para evitar trabajos duplicados por réplica. En `api/scraper/app/scraper/` reutiliza `WinstallClient`, `safe_http.py` y `DownloadValidator`.
+- En [inspecciones](../api/scraper/README.md) cifra URLs y encola IDs. `apply` revalida el artefacto y `expectedAppVersion` antes de guardar en una transacción. No registres URLs firmadas o finales, tokens, cookies, binarios ni contenido del LLM.
+- Los triggers mantienen `catalog_status` y `catalog_counters`. `unresolved` agrupa `review` y `missing`. `pending` es interno. `CatalogFilterSql` combina `operatingSystems` con OR. Prueba los triggers con `test_catalog_projection_mysql.py`.
+- PostgreSQL/pgvector es reconstruible. En `services/semantic-service/app/`, `indexer.py` sincroniza apps del scraper y `bundle_indexer.py` sincroniza bundles de Core. [ModelLibrary](../services/semantic-service/app/model_library.py) exige reindexar ambas colecciones al activar otro modelo.
+- Carga solo modelos locales con `batch-model.json`, safetensors y `trust_remote_code=False`. Añade SQL en `services/semantic-service/migrations/`. `app/database.py` verifica el checksum de las migraciones ya aplicadas.
+- Conserva resultados semánticos con cobertura parcial. `SemanticSearchClient` usa búsqueda léxica ante indisponibilidad o truncamiento. Resuelve candidatos antes de llamar a `BundleCatalogRepository`. MySQL filtra, ordena y pagina.
+
+## Seguimiento de una descarga
+
+- `POST /api/v1/download-jobs` devuelve `202` incluso en espera. `DownloadStorageCoordinator` reserva espacio en FIFO estricto dentro de 10 GiB globales. Tras confirmar la reserva y el outbox, `OutboxDispatcher` publica en RabbitMQ.
+- Respeta `sourceRef` individual y `sourceSelections` por aplicación. Una fuente exacta ausente produce `selected_source_unavailable`. `DownloadResolutionService` pide al scraper revalidar las fuentes. Los `.url` manuales requieren página oficial HTTPS pública.
+- El [worker](../services/download-worker/README.md) empaqueta el ZIP, lo sube a MinIO y persiste el resultado antes del ACK. Las réplicas comparten `.worker-execution.lock`. Core libera la reserva restante al confirmar la limpieza de temporales, objetos y cargas multipart.
+- Core sirve el ZIP por `/file` (`200/206`) en `READY`, `PARTIAL` o `MANUAL_ONLY`. `src/api/downloads.ts` sigue el progreso por SSE y sondeo de respaldo. Confirma `SAVED` solo tras cerrar el archivo y verificar los bytes.
 
 ## Verificación focalizada
 
-- Desde la raíz, con dependencias Python instaladas (`api/scraper/requirements-dev.txt` y `services/semantic-service[test]`) y Node 24; replica solo el job afectado de [quality.yml](workflows/quality.yml).
-```powershell
-docker run --rm -v "${PWD}:/workspace" -w /workspace maven:3.9.16-eclipse-temurin-25 sh -c 'sh scripts/java/install-temurin.sh && sh scripts/java/distrust-emudhra.sh mvn "$@"' -- -B verify
-.\.venv\Scripts\python.exe -m pytest -q api/scraper
-.\.venv\Scripts\python.exe -m pytest -q services/semantic-service
-npm --prefix services/webapp/src/main/resources/frontend ci
-npm --prefix services/webapp/src/main/resources/frontend run typecheck
-npm --prefix services/webapp/src/main/resources/frontend run lint
-npm --prefix services/webapp/src/main/resources/frontend test -- --run
-npm --prefix services/webapp/src/main/resources/frontend run build
-```
-- Java focalizado: añade `-pl services/core-api -am "-Dtest=Clase#método" "-Dsurefire.failIfNoSpecifiedTests=false"` al comando Maven. MySQL/pgvector usan Testcontainers y requieren acceso al daemon Docker; comprueba qué pruebas se omiten.
-- Python: ejecuta cada suite por separado (ambos servicios se llaman `app`); usa `pytest archivo.py::test`. Desde cada servicio, CI ejecuta `ruff check .` y `mypy app` (scraper añade `--ignore-missing-imports`); el job `scraper-image` comprueba Chromium y el parseo concurrente en la imagen.
-- Contratos: `python -m unittest discover -s scripts/quality/tests -v` requiere JDK y PyYAML; valida además con `npx --yes --ignore-scripts @redocly/cli@1.34.22 lint shared/contracts/openapi/batch-downloader-api.yaml`. Para AsyncAPI ejecuta `npm ci --prefix scripts/quality --ignore-scripts` y `npm --prefix scripts/quality run validate:asyncapi`.
-- Compose: prepara los `.env` de servicio como el job `compose`; valida `docker compose --env-file .env -f docker-compose.yml --profile "*" config --quiet` también con `docker-compose.ghcr.yml`, `python scripts/compose_health.py validate --env-file .env` y `python -m unittest discover -s scripts/tests -v`; despliegue añade `scripts/deployment/tests`. Diagnostica el stack con `python scripts/compose_health.py status --require downloads`.
-- Desde el frontend, `npm run test:download-flow` crea un proyecto Compose aislado; revisa su job de CI antes de ejecutarla. La carga k6 de `tst/load/README.md` requiere un despliegue ya iniciado y fuentes controladas.
+- [Quality gate](workflows/quality.yml) elige suites por rutas. `main` puede reutilizar la validación del mismo árbol en PR. Los pushes y ejecuciones manuales de `main` y `development` publican el [mapa del README](../scripts/quality/treemap.py) en `test-results`. En PR revisa el artefacto `tests-treemap`.
+- Usa `mvn -B verify` desde la raíz con JDK 25 y Maven 3.9. La [variante Docker](../README.md#tests) usa los scripts de Temurin y eMudhra. Incluye `-am` para compilar `shared/java-contracts` al probar un único caso.
+  ```sh
+  mvn -B -pl services/core-api -am "-Dtest=DownloadJobServiceTest#createsPartialAnonymousJobWithOmittedItem" "-Dsurefire.failIfNoSpecifiedTests=false" test
+  ```
+- Con Python 3.14 usa `pip install -r api/scraper/requirements-dev.txt` y `pip install -e "./services/semantic-service[test]"`. Ejecuta `python -m pytest -q` por separado en cada servicio porque ambos importan `app`. Testcontainers requiere Docker para MySQL y pgvector.
+- En el frontend con Node 24 ejecuta `npm ci`, `npm run lint`, `npm run test:coverage` y `npm run build`. El build comprueba tipos y tamaño del paquete inicial.
+- `npm run test:accessibility-keyboard` simula la API. `npm run test:download-flow` usa Chromium y Compose aislado. Define `DOWNLOAD_FLOW_REPLICAS=2` para probar la recuperación entre réplicas.
+- Desde la raíz ejecuta `python -m unittest discover -s scripts/quality/tests -v` con JDK y PyYAML. Para Compose y despliegue sustituye el directorio por `scripts/tests` o `scripts/deployment/tests`.
+- Ejecuta `npm ci --prefix scripts/quality --ignore-scripts` y `npm --prefix scripts/quality run validate:asyncapi`. El job `contracts` valida ambos OpenAPI con Redocly.
