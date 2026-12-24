@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1166" viewBox="0 0 1440 1166" font-family="Arial, Helvetica, sans-serif" role="img" aria-labelledby="title description" xml:lang="es">
 <title id="title">Batch Downloader · Mapa de pruebas por componente</title>
-<desc id="description">Actions #449 · development · 6865a3ad · 24/12/2026. 1.617 casos de esta validación · 0 anteriores. 1.614 correctas, 0 fallidas y 3 omitidas.</desc>
+<desc id="description">Actions #451 · main (PR validada) · 05e47d38 · 24/12/2026. 1.617 casos de esta validación · 0 anteriores. 1.614 correctas, 0 fallidas y 3 omitidas.</desc>
 <rect x="0.00" y="0.00" width="1440.00" height="1166.00" fill="white"/>
 <text x="22.00" y="56.00" font-size="43" font-weight="700" fill="#102f41" text-anchor="start">1.617 pruebas</text>
 <text x="24.00" y="87.00" font-size="23" font-weight="400" fill="#102f41" text-anchor="start">253 archivos  ·  9 componentes</text>
@@ -2346,5 +2346,5 @@
 </g>
 </g>
 <text x="24.00" y="1140.00" font-size="21" font-weight="400" fill="#102f41" text-anchor="start">1.617 casos de esta validación · 0 anteriores</text>
-<text x="1416.00" y="1140.00" font-size="21" font-weight="400" fill="#102f41" text-anchor="end">Actions #449 · development · 6865a3ad · 24/12/2026</text>
+<text x="1416.00" y="1140.00" font-size="21" font-weight="400" fill="#102f41" text-anchor="end">Actions #451 · main (PR validada) · 05e47d38 · 24/12/2026</text>
 </svg>
