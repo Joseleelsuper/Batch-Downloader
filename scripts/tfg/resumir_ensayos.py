@@ -1,0 +1,145 @@
+"""Recalcula las tablas del anexo F sobre los registros guardados. No accede a la red."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from collections import Counter
+from pathlib import Path
+from statistics import median
+
+from ensayo_local import DATOS
+from medir_busqueda import MODOS
+from medir_descargas import FASES, filas_fuentes, ruta_lote
+
+
+def exigir(condicion: bool, mensaje: str):
+    if not condicion:
+        raise ValueError(mensaje)
+
+
+def leer(ruta: Path):
+    return json.loads(ruta.read_text(encoding="utf-8"))
+
+
+def estadisticas(valores: list) -> dict:
+    presentes = [x for x in valores if x is not None]
+    return {"n": len(presentes), "observaciones": valores,
+            "mediana": median(presentes) if presentes else None,
+            "minimo": min(presentes, default=None), "maximo": max(presentes, default=None)}
+
+
+def busqueda(raiz: Path) -> dict:
+    plan = leer(raiz / "consultas.json")
+    datos = leer(raiz / "busqueda.json")
+    consultas = {c["id"]: c for c in plan["consultas"]}
+    exigir(Counter(c["tipo"] for c in consultas.values()) == {"nombre": 10, "tarea": 10,
+           "sinónimos": 10} and len(plan["consultas"]) == 30, "Muestra de consultas incorrecta")
+    exigir(plan["revision"] == datos["revision"] and plan["filtros"] == datos["filtros"]
+           and plan["fijadoUTC"] < datos["inicioUTC"] and datos["antes"] == datos["despues"],
+           "Cambió la revisión, el protocolo, el catálogo o el índice")
+    estado = datos["antes"]
+    indice = estado["indice"]
+    exigir(indice["complete"] and indice["expected"] == indice["indexed"]
+           == estado["catalogo"]["all"] > 0, "Cobertura incompleta")
+
+    filas = datos["resultados"]
+    claves = {(x["id"], x["solicitado"]) for x in filas}
+    exigir(len(filas) == 60 and claves == {(i, m) for i in consultas for m in MODOS},
+           "Se necesitan dos respuestas por consulta")
+    for x in filas:
+        if "error" in x:
+            exigir(x.get("posicion") is None, "Acierto sin respuesta")
+            continue
+        if x["aplicado"] == "semantic":
+            exigir(x["indice"] == indice["indexVersion"] and x["modelo"] == estado["modelo"]["version"],
+                   "Versión inesperada en la respuesta semántica")
+        candidatos = x["cincoPrimeros"]
+        exigir(x["http"] == 200 and len(set(candidatos)) == len(candidatos) == min(x["total"], 5)
+               and x["aplicado"] in MODOS, "Página de resultados incorrecta")
+        pertinentes = consultas[x["id"]]["pertinentes"]
+        puesto = next((i for i, slug in enumerate(candidatos, 1) if slug in pertinentes), None)
+        exigir(puesto == x["posicion"], "Primera posición incorrecta en " + x["id"])
+
+    resumen = {}
+    for tipo in ("nombre", "tarea", "sinónimos", "total"):
+        grupo = [x for x in filas if tipo == "total" or consultas[x["id"]]["tipo"] == tipo]
+        aciertos = {}
+        resultados = {}
+        for modo in MODOS:
+            seleccion = [x for x in grupo if x["solicitado"] == modo]
+            aciertos[modo] = {x["id"] for x in seleccion if x.get("posicion")}
+            posiciones = [x["posicion"] for x in seleccion if x.get("posicion")]
+            resultados[modo] = {
+                "aciertos": len(posiciones), "consultas": len(seleccion),
+                "medianaPrimerAcierto": median(posiciones) if posiciones else None,
+                "sinAcierto": [x["id"] for x in seleccion if not x.get("posicion")],
+                "sinResultados": [x["id"] for x in seleccion if x.get("total") == 0],
+                "errores": [x["id"] for x in seleccion if "error" in x],
+                "respaldoLiteral": [x["id"] for x in seleccion if modo == "semantic"
+                                    and x.get("aplicado") == "lexical"],
+                "medianaMs": estadisticas([x["ms"] for x in seleccion if "error" not in x])["mediana"],
+            }
+        literal, semantico = [aciertos[modo] for modo in MODOS]
+        resultados["parejas"] = {
+            "ambos": len(literal & semantico), "soloLiteral": len(literal - semantico),
+            "soloSemantico": len(semantico - literal),
+            "ninguno": len(grupo) // 2 - len(literal | semantico),
+        }
+        resumen[tipo] = resultados
+    return resumen
+
+
+def descargas(raiz: Path) -> dict:
+    plan = leer(raiz / "muestra.json")
+    muestra = [a["appId"] for g in plan["lotes"] for a in g]
+    exigir([len(g) for g in plan["lotes"]] == [1, 5, 10] and len(set(muestra)) == 16
+           and plan["repeticiones"] == 3, "Muestra de descargas incorrecta")
+    huella = hashlib.sha256(filas_fuentes(plan["lotes"]).encode("utf-8")).hexdigest()
+    por_lote = {}
+    por_app = Counter()
+    estados = Counter()
+    inicios = set()
+    for grupo in plan["lotes"]:
+        n = len(grupo)
+        esperado = {(a["slug"], a["appId"], a["sourceRef"]) for a in grupo}
+        trabajos = []
+        for ronda in (1, 2, 3):
+            t = leer(ruta_lote(raiz / "descargas", ronda, n))
+            exigir((t["revision"], t["lote"], t["ronda"]) == (plan["revision"], n, ronda)
+                   and plan["fijadoUTC"] < t["inicioUTC"] and t["inicioUTC"] not in inicios,
+                   "Revisión, ronda o fecha incorrecta")
+            exigir(t["huellaFuentes"] == huella, "Metadatos iniciales distintos a los de la muestra")
+            inicios.add(t["inicioUTC"])
+            items = t["elementos"]
+            exigir(len(items) == n and esperado == {(x["slug"], x["appId"], x["sourceRef"])
+                   for x in items}, "Se ha cambiado alguna fuente")
+            for x in items:
+                if x["verificado"]:
+                    exigir("zip" in t and not x["manual"] and x["estado"] == "COMPLETED"
+                           and x["bytes"] > 0 and len(x["sha256"]) == 64,
+                           "Instalador sin evidencia de verificación")
+                por_app[x["slug"]] += int(x["verificado"])
+                estados["verificado" if x["verificado"] else "manual" if x["manual"]
+                        else x.get("error") or t.get("error") or "sin_verificar"] += 1
+            trabajos.append(t)
+
+        tiempos = {k: estadisticas([t["s"][k] for t in trabajos])
+                   for k in ("aceptacion", "preparacion", "cliente", "total")}
+        tiempos.update({k: estadisticas([t["fases"][k]["s"] for t in trabajos]) for k in FASES})
+        por_lote[n] = {
+            "estados": [t["estado"] for t in trabajos],
+            "verificados": [sum(x["verificado"] for x in t["elementos"]) for t in trabajos],
+            "segundos": tiempos,
+        }
+    return {"intentos": sum(estados.values()), "resultados": estados,
+            "aplicaciones": por_app, "tresDeTres": sum(x == 3 for x in por_app.values()),
+            "lotes": por_lote}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--datos", type=Path, default=DATOS, help="Carpeta con los registros del ensayo")
+    args = parser.parse_args()
+    print(json.dumps({"busqueda": busqueda(args.datos), "descargas": descargas(args.datos)},
+                     ensure_ascii=False, indent=2, allow_nan=False))

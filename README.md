@@ -31,7 +31,7 @@ git clone https://github.com/Joseleelsuper/Batch-Downloader.git
 cd Batch-Downloader
 ```
 
-Ejecuta el inicializador de tu sistema para crear los `.env` que falten a partir de las plantillas.
+Necesitas Python 3.9 o posterior para inicializar los archivos de entorno y Docker con Compose para arrancar los servicios. Ejecuta uno de los dos comandos desde la raíz del proyecto.
 
 **Windows (PowerShell)**
 
@@ -45,9 +45,9 @@ Ejecuta el inicializador de tu sistema para crear los `.env` que falten a partir
 sh ./scripts/init-env.sh
 ```
 
-El `.env` raíz se crea con los valores de desarrollo de `.env.example`. Usa
-secretos propios en producción. Las claves de OpenAI y Resend
-pueden quedar vacías si no se usan esas integraciones.
+Ambos comandos ejecutan [el mismo generador](scripts/init_env.py), que crea el `.env` raíz y los siete archivos de servicio que falten. Los archivos existentes se conservan. Una instalación nueva recibe usuarios técnicos y contraseñas aleatorios para MySQL, PostgreSQL, RabbitMQ y MinIO, además de un usuario para el archivo privado de H2 y secretos independientes para los servicios. Compose distribuye las credenciales compartidas desde la raíz. Los puertos, las bases de datos y el bucket de MinIO mantienen sus nombres y valores previstos.
+
+La administración es opcional. Para habilitarla, configura `CORE_API_ADMIN_PASSWORD` en el archivo raíz antes del arranque. Las claves de OpenAI y Resend se dejan vacías. Guarda los archivos de configuración de forma segura junto con las copias de seguridad. Si pierdes el archivo raíz de una instalación con datos, recupéralo de la copia antes de ejecutar el generador. Las credenciales que solo figuraban en ese archivo no se pueden reconstruir desde los volúmenes.
 
 Arranca el entorno local con Docker Compose.
 
@@ -76,6 +76,12 @@ Sustituye `core-api` por cualquier nombre devuelto por `docker compose config --
 
 ## Tests
 
+[![Hierarchical Treemap de las pruebas](https://raw.githubusercontent.com/Joseleelsuper/Batch-Downloader/test-results/tests-treemap.svg)](https://github.com/Joseleelsuper/Batch-Downloader/blob/test-results/tests-treemap.svg)
+
+El área de cada bloque representa el número de pruebas. Dentro de cada componente, las franjas claras identifican áreas funcionales y los espacios en blanco separan archivos. Cada celda corresponde a un caso, incluidas las variantes de las pruebas parametrizadas.
+
+[Quality gate](https://github.com/Joseleelsuper/Batch-Downloader/actions/workflows/quality.yml) actualiza el mapa con cada push o ejecución manual en `main` y `development`. Las celdas atenuadas conservan el último resultado disponible en esa rama. En las PR, el mapa se puede descargar desde el artefacto `tests-treemap`.
+
 > [!Note]
 > Los comandos asumen que las dependencias Python y Node ya están instaladas. Maven se ejecuta en Docker para no exigir una instalación local.
 
@@ -88,6 +94,20 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace maven:3.9.16-eclipse-temuri
 npm --prefix services/webapp/src/main/resources/frontend test -- --run
 python -m unittest discover -s scripts/tests -v
 ```
+
+### Manual de usuario
+
+El [repositorio de la memoria](https://github.com/Joseleelsuper/Batch-Downloader-Memoria) contiene el manual de usuario, sus capturas y las instrucciones para compilarlo. La [demostración en vídeo](docs/tfg/Batch-Downloader.mp4) está disponible sin conexión.
+
+### Ensayos del TFG
+
+Las [herramientas de los anexos D y F](scripts/tfg/) preparan la demostración de búsqueda semántica y permiten repetir las pruebas de búsqueda, descarga y navegación del scraper. Para recalcular los resultados guardados sin acceder a la red, descomprime la entrega y ejecuta desde la raíz de la aplicación con Python 3.10 o posterior.
+
+```console
+python scripts/tfg/resumir_ensayos.py
+```
+
+Por defecto, los scripts leen los registros de `../Batch-Downloader-Memoria/data/ensayo_2026_12`. Si los repositorios están en directorios distintos, indica la ruta de esa carpeta mediante `--datos`. El README de la memoria explica cómo ejecutar los ensayos desde un clon independiente de la revisión original sin modificar los resultados guardados.
 
 ### Tests de un servicio
 
@@ -244,10 +264,10 @@ Todas estas rutas exigen sesión `ADMIN`, salvo el login.
 
 ## Variables de entorno
 
-Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantillas locales y los equivalentes en GHCR cuando difieren.
+Compose GHCR usa el `.env` raíz. Las tablas indican los archivos generados de desarrollo y los nombres equivalentes de GHCR cuando difieren.
 
 <details>
-<summary><strong>Globales</strong> — <code>.env.example</code></summary>
+<summary><strong>Globales</strong> — <code>.env</code></summary>
 
 | Variables | Uso |
 | --- | --- |
@@ -259,13 +279,13 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 | `MINIO_API_HOST_PORT`, `MINIO_CONSOLE_HOST_PORT`, `MINIO_ENDPOINT`, `MINIO_ZIP_BUCKET`, `MINIO_ZIP_QUOTA`, `MINIO_STALE_UPLOADS_EXPIRY`, `MINIO_STALE_UPLOADS_CLEANUP_INTERVAL` | Red, bucket, cuota y limpieza de artefactos. |
 | `MINIO_PROMETHEUS_AUTH_TYPE` | Modo de autenticación de las métricas Prometheus de MinIO. |
 | `APP_PUBLIC_BASE_URL`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NOTIFICATION_TOKEN_ENCRYPTION_KEY`, `SCRAPER_INTERNAL_SERVICE_TOKEN`, `SCRAPER_URL_PROTECTION_SECRET` | URL pública, integraciones y secretos compartidos. |
-| `CORE_API_ADMIN_USERNAME`, `CORE_API_ADMIN_EMAIL`, `CORE_API_ADMIN_PASSWORD`, `CORE_API_DOWNLOAD_OWNER_SECRET` | Bootstrap de administrador y firma de propietarios anónimos. Define `CORE_API_ADMIN_PASSWORD` antes de arrancar: entre 8 caracteres y 72 bytes UTF-8, con mayúscula, minúscula, número y carácter especial. |
+| `CORE_API_ADMIN_USERNAME`, `CORE_API_ADMIN_EMAIL`, `CORE_API_ADMIN_PASSWORD`, `CORE_API_DOWNLOAD_OWNER_SECRET` | Bootstrap de administrador y firma de propietarios anónimos. Si habilitas la administración, usa una contraseña de entre 8 caracteres y 72 bytes UTF-8, con mayúscula, minúscula, número y carácter especial. |
 | `WEBAPP_HOST_PORT`, `CORE_API_HOST_PORT`, `SEMANTIC_SERVICE_HOST_PORT`, `NOTIFICATION_SERVICE_HOST_PORT`, `DOWNLOAD_WORKER_HOST_PORT`, `TRANSLATION_SERVICE_HOST_PORT` | Puertos publicados en el host. |
 
 </details>
 
 <details>
-<summary><strong>Scraper</strong> — <code>api/scraper/.env.example</code></summary>
+<summary><strong>Scraper</strong> — <code>api/scraper/.env</code></summary>
 
 | Variables | Uso |
 | --- | --- |
@@ -287,7 +307,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 </details>
 
 <details>
-<summary><strong>Core API</strong> — <code>services/core-api/.env.example</code></summary>
+<summary><strong>Core API</strong> — <code>services/core-api/.env</code></summary>
 
 | Variables | Uso |
 | --- | --- |
@@ -302,7 +322,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 </details>
 
 <details>
-<summary><strong>Download Worker</strong> — <code>services/download-worker/.env.example</code></summary>
+<summary><strong>Download Worker</strong> — <code>services/download-worker/.env</code></summary>
 
 | Variables | Uso |
 | --- | --- |
@@ -320,7 +340,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 </details>
 
 <details>
-<summary><strong>Notification Service</strong> — <code>services/notification-service/.env.example</code></summary>
+<summary><strong>Notification Service</strong> — <code>services/notification-service/.env</code></summary>
 
 | Variables | Uso |
 | --- | --- |
@@ -332,7 +352,7 @@ Compose GHCR usa el `.env` raíz. Las tablas indican los nombres de las plantill
 </details>
 
 <details>
-<summary><strong>Semantic Service</strong> — <code>services/semantic-service/.env.example</code></summary>
+<summary><strong>Semantic Service</strong> — <code>services/semantic-service/.env</code></summary>
 
 La búsqueda semántica utiliza los vectores vigentes aunque la cobertura sea parcial, sin mezclar coincidencias literales. El indexador sondea el final del scraper cada 300 segundos por defecto y lo procesa también fuera de la ventana nocturna (01:00–07:00, Europe/Madrid); conserva además los barridos de esa ventana para otros cambios. El checkpoint solo avanza cuando termina de indexar o el catálogo está vacío, por lo que los reinicios y fallos se reintentan.
 

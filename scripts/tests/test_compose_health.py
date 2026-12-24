@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from scripts import compose_health
+from scripts import compose_health, init_env
 
 
 def daemon(service: str, health: str = "healthy") -> compose_health.ServiceStatus:
@@ -111,7 +113,7 @@ class ComposeHealthTest(unittest.TestCase):
         rows = (
             '{"Service":"semantic-service","State":"running","Health":"healthy","ExitCode":0}\n'
         )
-        env_file = compose_health.REPOSITORY_ROOT / ".env.example"
+        env_file = compose_health.REPOSITORY_ROOT / ".env"
         with mock.patch.object(compose_health, "run_command", side_effect=[
             SimpleNamespace(returncode=0, stdout=rows), SimpleNamespace(returncode=1),
         ]):
@@ -151,7 +153,7 @@ class ComposeHealthTest(unittest.TestCase):
     def test_start_evaluates_base_after_auxiliary_compose_error(self) -> None:
         arguments = SimpleNamespace(
             deployment="local",
-            env_file=".env.example",
+            env_file=".env",
             no_build=True,
             require=[],
             timeout=30,
@@ -180,7 +182,7 @@ class ComposeHealthTest(unittest.TestCase):
         ):
             result = compose_health.wait_for_required(
                 compose_health.COMPOSE_FILES["local"],
-                compose_health.REPOSITORY_ROOT / ".env.example",
+                compose_health.REPOSITORY_ROOT / ".env",
                 {},
                 {"base"},
                 1,
@@ -294,6 +296,16 @@ class ComposeHealthTest(unittest.TestCase):
             "core-api": {"env_file": ["service.env"]},
         }}))
 
+    def test_only_scrapers_can_default_web_search_to_off(self) -> None:
+        key = "SCRAPER_LLM_OPENAI_WEB_SEARCH_ENABLED"
+        for service in ("scraper-api", "scraper-scheduler", "core-api"):
+            for default in ("false", "true"):
+                setting = "${%s:-%s}" % (key, default)
+                config = {"services": {service: {"environment": {key: setting}}}}
+                for deployment in ("local", "ghcr"):
+                    errors = compose_health.validate_ghcr_environment(config, deployment)
+                    self.assertEqual(bool(errors), service == "core-api" or default != "false")
+
     def test_local_environment_requires_service_files_and_explicit_shared_variables(self) -> None:
         configuration = {"services": {"core-api": {
             "env_file": [{"path": "services/core-api/.env", "required": True}],
@@ -303,7 +315,7 @@ class ComposeHealthTest(unittest.TestCase):
         configuration["services"]["core-api"]["env_file"][0]["required"] = False
         self.assertTrue(compose_health.validate_ghcr_environment(configuration, "local"))
         configuration["services"]["core-api"]["env_file"][0] = {
-            "path": "services/core-api/.env.example", "required": True,
+            "path": "services/core-api/sample.example", "required": True,
         }
         self.assertTrue(compose_health.validate_ghcr_environment(configuration, "local"))
 
@@ -318,14 +330,13 @@ class ComposeHealthTest(unittest.TestCase):
             path.read_text(encoding="utf-8")
             for path in compose_health.COMPOSE_FILES.values()
         ]
-        global_example = (compose_health.REPOSITORY_ROOT / ".env.example").read_text(
-            encoding="utf-8"
-        )
+        with tempfile.TemporaryDirectory() as root:
+            generated = init_env.global_settings(Path(root))
 
         for setting, properties_path in services.items():
             for compose_source in compose_sources:
                 self.assertNotIn(f"{setting}: ${{{setting}}}", compose_source)
-            self.assertNotIn(f"{setting}=", global_example)
+            self.assertNotIn(setting, generated.keys())
             properties = (
                 compose_health.REPOSITORY_ROOT / properties_path
             ).read_text(encoding="utf-8")

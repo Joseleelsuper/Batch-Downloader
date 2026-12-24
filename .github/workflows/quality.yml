@@ -20,6 +20,7 @@ jobs:
       pull-requests: read
       actions: read
     outputs:
+      validated_run: ${{ steps.prior-validation.outputs.run_id }}
       java: ${{ steps.filter.outputs.java }}
       scraper: ${{ steps.filter.outputs.scraper }}
       semantic: ${{ steps.filter.outputs.semantic }}
@@ -103,19 +104,19 @@ jobs:
               *) ;;
             esac
             case "${file}" in
-              .github/workflows/quality.yml|docker-compose.yml|docker-compose.ghcr.yml|docker-compose.scale.yml|api/scraper/docker-compose.yml|services/*/docker-compose.yml|.env.example|api/scraper/.env*.example|services/*/.env*.example|docker/*|scripts/compose_health.py|scripts/init-env.ps1|scripts/init-env.sh|scripts/tests/*|scripts/deployment/*|services/*/src/main/resources/application.properties)
+              .github/workflows/quality.yml|docker-compose.yml|docker-compose.ghcr.yml|docker-compose.scale.yml|api/scraper/docker-compose.yml|services/*/docker-compose.yml|scripts/init_env.py|docker/*|scripts/compose_health.py|scripts/init-env.ps1|scripts/init-env.sh|scripts/tests/*|scripts/deployment/*|services/*/src/main/resources/application.properties)
                 compose=true
                 ;;
               *) ;;
             esac
             case "${file}" in
-              .github/workflows/quality.yml|scripts/linux-installer/*|services/download-worker/src/main/resources/linux-installer/*)
+              .github/workflows/quality.yml|scripts/quality/collect_results.py|scripts/linux-installer/*|services/download-worker/src/main/resources/linux-installer/*)
                 linux_installer=true
                 ;;
               *) ;;
             esac
             case "${file}" in
-              .github/workflows/quality.yml|.env.example|docker-compose.yml|docker-compose.ghcr.yml|docker-compose.scale.yml|docker/minio/*|api/scraper/*|services/core-api/*|services/download-worker/*|services/translation-service/*|services/webapp/*|shared/contracts/*|shared/java-contracts/*|scripts/e2e/*)
+              .github/workflows/quality.yml|scripts/init_env.py|scripts/init-env.sh|scripts/init-env.ps1|docker-compose.yml|docker-compose.ghcr.yml|docker-compose.scale.yml|docker/minio/*|api/scraper/*|services/core-api/*|services/download-worker/*|services/translation-service/*|services/webapp/*|shared/contracts/*|shared/java-contracts/*|scripts/e2e/*)
                 download_flow=true
                 ;;
               *) ;;
@@ -186,6 +187,19 @@ jobs:
         run: docker info
       - name: Verify Java services
         run: mvn -B verify
+      - &collect-junit
+        name: Collect test cases without logs or environment properties
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: python3 -m scripts.quality.collect_results
+      - &upload-cases
+        name: Save test results for the treemap
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: treemap-input-${{ github.job }}
+          path: ${{ runner.temp }}/test-reports/*.json
+          overwrite: true
 
   scraper:
     needs: changes
@@ -206,7 +220,9 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: mypy app --ignore-missing-imports
-      - run: pytest --cov=app --cov-report=term-missing --cov-report=xml
+      - run: pytest --cov=app --cov-report=term-missing --cov-report=xml --junitxml="$RUNNER_TEMP/test-reports/junit.xml"
+      - *collect-junit
+      - *upload-cases
 
   scraper-image:
     needs: changes
@@ -252,7 +268,9 @@ jobs:
       - run: pip install -e ".[test]"
       - run: ruff check .
       - run: mypy app
-      - run: pytest --cov=app --cov-report=term-missing --cov-report=xml
+      - run: pytest --cov=app --cov-report=term-missing --cov-report=xml --junitxml="$RUNNER_TEMP/test-reports/junit.xml"
+      - *collect-junit
+      - *upload-cases
 
   frontend:
     needs: changes
@@ -271,7 +289,9 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm run test:coverage
+      - run: npm run test:coverage -- --reporter=default --reporter=junit --outputFile.junit="$RUNNER_TEMP/test-reports/junit.xml"
+      - *collect-junit
+      - *upload-cases
       - run: npm run build
 
   contracts:
@@ -297,7 +317,8 @@ jobs:
           python-version: "3.14"
       - run: pip install PyYAML==6.0.3
       - name: Compare HTTP contracts with controllers and clients
-        run: python -m unittest discover -s scripts/quality/tests -v
+        run: python -m scripts.quality.collect_results scripts/quality/tests
+      - *upload-cases
       - name: Validate OpenAPI
         run: npx --yes --ignore-scripts @redocly/cli@1.34.22 lint shared/contracts/openapi/batch-downloader-api.yaml
       - name: Validate anonymous read-only OpenAPI for AI
@@ -316,25 +337,19 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
-      - name: Prepare example environments for Compose validation
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import shutil
-          for directory in (Path("api/scraper"), Path("services")):
-              for example in directory.rglob(".env*.example"):
-                  shutil.copyfile(example, example.with_suffix(""))
-          PY
+      - name: Generate environments for Compose validation
+        run: sh scripts/init-env.sh
       - name: Render both Compose deployments
         run: |
-          docker compose --env-file .env.example -f docker-compose.yml --profile "*" config --quiet
-          docker compose --env-file .env.example -f docker-compose.ghcr.yml --profile "*" config --quiet
+          docker compose --env-file .env -f docker-compose.yml --profile "*" config --quiet
+          docker compose --env-file .env -f docker-compose.ghcr.yml --profile "*" config --quiet
       - name: Verify Compose health policy and parity
-        run: python scripts/compose_health.py validate --env-file .env.example
+        run: python scripts/compose_health.py validate --env-file .env
       - name: Test Compose health aggregation
-        run: python -m unittest discover -s scripts/tests -v
+        run: python -m scripts.quality.collect_results scripts/tests
       - name: Test production deployment safeguards
-        run: python -m unittest discover -s scripts/deployment/tests -v
+        run: python -m scripts.quality.collect_results scripts/deployment/tests
+      - *upload-cases
 
   linux-installer:
     needs: changes
@@ -345,7 +360,73 @@ jobs:
       - name: Build and run Linux installer verification image
         run: |
           docker build -f scripts/linux-installer/Dockerfile.test -t batch-downloader-linux-installer:test .
-          docker run --rm batch-downloader-linux-installer:test
+          install -d -m 0777 "$RUNNER_TEMP/test-reports"
+          docker run --rm -e TEST_REPORT_DIR=/reports -v "$RUNNER_TEMP/test-reports:/reports" batch-downloader-linux-installer:test
+      - *collect-junit
+      - *upload-cases
+
+  treemap-preview:
+    needs: &treemap-jobs [changes, java, scraper, semantic, frontend, contracts, compose, linux-installer]
+    if: >-
+      !cancelled() && needs.changes.result == 'success' &&
+      (github.event_name == 'pull_request' || (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/development'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps: &treemap-steps
+      - uses: actions/checkout@v5
+      - name: Retrieve this validation's test results
+        uses: actions/download-artifact@v8
+        with:
+          pattern: treemap-input-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/treemap-input
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.changes.outputs.validated_run || github.run_id }}
+      - name: Load the last results without touching the application branches
+        run: |
+          if git ls-remote --exit-code origin refs/heads/test-results >/dev/null; then
+            git fetch --depth=1 origin refs/heads/test-results
+            git worktree add --detach "$RUNNER_TEMP/treemap" FETCH_HEAD
+          else
+            git worktree add --orphan -b test-results "$RUNNER_TEMP/treemap"
+          fi
+      - name: Render the hierarchical test map
+        env:
+          VALIDATED_RUN: ${{ needs.changes.outputs.validated_run }}
+        run: python3 -m scripts.quality.treemap
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tests-treemap
+          path: ${{ runner.temp }}/treemap/tests-treemap.svg
+          if-no-files-found: error
+          overwrite: true
+      - name: Publish only the generated map and results
+        if: github.job == 'treemap-publish'
+        working-directory: ${{ runner.temp }}/treemap
+        run: |
+          git add -- tests-treemap.svg results.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Actualiza el mapa de pruebas de $GITHUB_REF_NAME ($GITHUB_SHA)"
+            git push origin HEAD:refs/heads/test-results
+          fi
+
+  treemap-publish:
+    needs: *treemap-jobs
+    if: >-
+      !cancelled() && needs.changes.result == 'success' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish-tests-treemap
+      queue: max
+    permissions:
+      contents: write
+      actions: read
+    steps: *treemap-steps
 
   download-flow-smoke:
     name: Full browser download flow
@@ -384,15 +465,8 @@ jobs:
       - name: Install Chromium Headless Shell
         run: node node_modules/playwright/cli.js install --with-deps --only-shell chromium
         working-directory: services/webapp/src/main/resources/frontend
-      - name: Prepare example environments for the isolated Compose project
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import shutil
-          for directory in (Path("api/scraper"), Path("services")):
-              for example in directory.rglob(".env*.example"):
-                  shutil.copyfile(example, example.with_suffix(""))
-          PY
+      - name: Generate environments for the isolated Compose project
+        run: sh scripts/init-env.sh
       - name: Run isolated download and replica recovery scenario
         run: npm run test:download-flow
         working-directory: services/webapp/src/main/resources/frontend
@@ -400,11 +474,13 @@ jobs:
           DOWNLOAD_FLOW_REPLICAS: "2"
           DOWNLOAD_FLOW_COMPOSE_PROJECT: batch-downloader-download-flow-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Remove isolated Compose project and volumes
-        if: always()
+        if: always() && hashFiles('.env') != ''
+        env:
+          SEMANTIC_MODELS_VOLUME_NAME: batch-downloader-download-flow-${{ github.run_id }}-${{ github.run_attempt }}_semantic_models
         run: >-
           docker compose
           --project-name batch-downloader-download-flow-${{ github.run_id }}-${{ github.run_attempt }}
-          --env-file .env.example -f docker-compose.yml
+          --env-file .env -f docker-compose.yml
           down --volumes --remove-orphans
 
   sonar:
