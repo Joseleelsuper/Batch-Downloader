@@ -65,6 +65,8 @@ def main():
         validation = reusable_validation(os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_SHA'], tree)
     with Path(os.environ['GITHUB_OUTPUT']).open('a', encoding='utf-8') as output:
         output.write(f'reused={str(validation is not None).lower()}\n')
+        if validation:
+            output.write(f'run_id={validation.rsplit("/", 1)[-1]}\n')
     if validation:
         print(f'Pruebas ya aprobadas para este mismo árbol: {validation}')
     else:

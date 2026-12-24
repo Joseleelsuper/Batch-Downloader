@@ -108,7 +108,8 @@ class ReusePrValidationTest(unittest.TestCase):
                         patch.object(reuse, 'reusable_validation', return_value=validation) as lookup:
                     reuse.main()
                 lookup.assert_called_once_with(REPOSITORY, COMMIT, TREE)
-                self.assertEqual(f'reused={expected}\n', output.read_text(encoding='utf-8'))
+                run_id = 'run_id=10\n' if validation else ''
+                self.assertEqual(f'reused={expected}\n{run_id}', output.read_text(encoding='utf-8'))
 
     def test_manual_rerun_forces_validation(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -9,6 +9,7 @@ RUN useradd --create-home --uid 2000 installer
 WORKDIR /workspace
 COPY scripts/linux-installer/sudoers.test /etc/sudoers.d/installer-tests
 COPY scripts/linux-installer scripts/linux-installer
+COPY scripts/quality/collect_results.py scripts/quality/
 COPY services/download-worker/src/main/resources/linux-installer services/download-worker/src/main/resources/linux-installer
 RUN chmod 0440 /etc/sudoers.d/installer-tests
 USER installer

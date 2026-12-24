@@ -76,9 +76,11 @@ Sustituye `core-api` por cualquier nombre devuelto por `docker compose config --
 
 ## Tests
 
-[![Hierarchical Treemap de las pruebas](assets/tests-treemap.svg)](assets/tests-treemap.svg)
+[![Hierarchical Treemap de las pruebas](https://raw.githubusercontent.com/Joseleelsuper/Batch-Downloader/test-results/tests-treemap.svg)](https://github.com/Joseleelsuper/Batch-Downloader/blob/test-results/tests-treemap.svg)
 
 El área de cada bloque representa el número de pruebas. Dentro de cada componente, las franjas claras identifican áreas funcionales y los espacios en blanco separan archivos. Cada celda corresponde a un caso, incluidas las variantes de las pruebas parametrizadas.
+
+[Quality gate](https://github.com/Joseleelsuper/Batch-Downloader/actions/workflows/quality.yml) actualiza el mapa con cada push o ejecución manual en `main` y `development`. Las celdas atenuadas conservan el último resultado disponible en esa rama. En las PR, el mapa se puede descargar desde el artefacto `tests-treemap`.
 
 > [!Note]
 > Los comandos asumen que las dependencias Python y Node ya están instaladas. Maven se ejecuta en Docker para no exigir una instalación local.
