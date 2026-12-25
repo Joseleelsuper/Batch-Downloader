@@ -127,7 +127,7 @@ Usa [https://batchdownloader.dev](https://batchdownloader.dev) o, con Compose lo
 La columna **Permiso** indica qué exige cada operación una vez que llega al servicio.
 
 - **Público** permite llamar sin sesión previa.
-- **`USER`** y **`ADMIN`** requieren una sesión con el rol indicado. **Cuenta activa** admite ambos roles.
+- **`USER`** y **`ADMIN`** requieren una sesión con el rol indicado.
 - **Propietario** exige la sesión de la cuenta que creó el trabajo o, para trabajos anónimos, la cookie `BATCH_DOWNLOAD_OWNER` del navegador que lo creó. Si la identidad no coincide, Core devuelve `404`.
 
 Las operaciones `POST`, `PUT`, `PATCH` y `DELETE` de esta sección requieren además un token CSRF. Esto incluye iniciar y cerrar sesión y crear descargas anónimas. Obtén el token con `GET /api/v1/auth/csrf`, conserva las cookies y envía el valor de `token` en la cabecera indicada por `headerName`.
@@ -138,7 +138,7 @@ Las operaciones `POST`, `PUT`, `PATCH` y `DELETE` de esta sección requieren ade
 | `GET` | [`/openapi.yaml`](https://batchdownloader.dev/openapi.yaml) | Público | [Contrato HTTP versionado](shared/contracts/openapi/batch-downloader-api.yaml). Incluye operaciones con sesión y rutas internas que requieren acceso directo al servicio indicado en `servers`. |
 | `GET` | [`/openapi.json`](https://batchdownloader.dev/openapi.json) | Público | Contrato de solo lectura para herramientas de IA. |
 
-El contrato para herramientas de IA está versionado en [`shared/contracts/openapi/batch-downloader-ai-api.json`](shared/contracts/openapi/batch-downloader-ai-api.json) y se sirve en `/openapi.json`. Incluye exclusivamente siete consultas `GET` sin sesión: búsqueda, filtros, estadísticas y detalle de aplicaciones; listado, filtros y detalle de bundles públicos u oficiales. No incluye autenticación, cookies, CSRF, descargas ni operaciones de usuario, administración o servicios internos.
+El contrato para herramientas de IA está versionado en [`shared/contracts/openapi/batch-downloader-ai-api.json`](shared/contracts/openapi/batch-downloader-ai-api.json) y se sirve en `/openapi.json`. Incluye exclusivamente siete consultas `GET` sin sesión: búsqueda, filtros, estadísticas y detalle de aplicaciones; listado, filtros y detalle de bundles públicos u oficiales.
 
 <details>
 <summary><strong>API pública y de usuario</strong></summary>
@@ -162,7 +162,7 @@ El contrato para herramientas de IA está versionado en [`shared/contracts/opena
 | `GET` | `/api/v1/apps/{appId}` | Público | Obtiene el detalle de una aplicación. |
 | `GET` | `/api/v1/bundles`, `/api/v1/bundles/{bundleId}` | Público | Lista bundles visibles u obtiene uno visible/propio. |
 | `GET` | `/api/v1/bundles/catalog/facets` | Público | Etiquetas y creadores compatibles con la búsqueda de bundles. |
-| `PUT`, `DELETE` | `/api/v1/bundles/{bundleId}/star` | Cuenta activa | Añade o retira una estrella por cuenta; los privados no admiten votos. |
+| `PUT`, `DELETE` | `/api/v1/bundles/{bundleId}/star` | Cuenta activa | Añade o retira una estrella por cuenta |
 | `POST` | `/api/v1/download-jobs` | Público | Crea un trabajo y asigna su propietario. |
 | `POST` | `/api/v1/download-jobs/linux-preview` | Público | Revisa la compatibilidad y las dependencias de Linux antes de crear un trabajo. |
 | `GET`, `DELETE` | `/api/v1/download-jobs/{jobId}` | Propietario | Consulta o cancela un trabajo. |
