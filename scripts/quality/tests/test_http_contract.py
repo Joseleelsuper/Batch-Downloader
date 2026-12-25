@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -76,12 +77,56 @@ class HttpContractTest(unittest.TestCase):
                 operation = item[method]
                 servers = operation.get('servers', item.get('servers', cls.spec['servers']))
                 for server in servers:
-                    route = server['url'].rstrip('/')+path
+                    route = urlsplit(server['url']).path.rstrip('/') + path
                     cls.operations[(method, normalized(route))] = (item, operation)
 
     def test_effective_routes_match_controllers(self):
         """Cada verbo y ruta efectivos existen en ambos lados, incluido el prefijo del servidor."""
         self.assertEqual(set(self.routes), set(self.operations))
+
+    def test_internal_servers_and_access(self):
+        """Las rutas internas apuntan a su servicio de Compose y requieren el token interno."""
+        servers = {'core': 'http://core-api:8080', 'scraper': 'http://scraper-api:8000',
+                   'semantic': 'http://semantic-service:8000'}
+        self.assertEqual(['/api/v1'], [s['url'] for s in self.spec['servers']])
+        for path, item in self.spec['paths'].items():
+            if not path.startswith('/internal/'):
+                continue
+            with self.subTest(path=path):
+                self.assertEqual([{'url': servers[item['x-service']]}], item['servers'])
+                for method in ('get', 'post', 'put', 'patch', 'delete'):
+                    if method in item:
+                        self.assertNotIn('servers', item[method])
+                        self.assertEqual([{'internalServiceToken': []}], item[method]['security'])
+
+    def test_internal_semantic_models_match_router(self):
+        """Las operaciones de modelos de FastAPI se documentan en el servidor semántico."""
+        routes = ast.parse((ROOT / 'services/semantic-service/app/model_router.py').read_text(encoding='utf-8'))
+        router = next(node.value for node in routes.body if isinstance(node, ast.Assign)
+                      and any(isinstance(t, ast.Name) and t.id == 'router' for t in node.targets))
+        prefix = next(kw.value.value for kw in router.keywords if kw.arg == 'prefix')
+        actual = {(node.func.attr, prefix + node.args[0].value) for node in ast.walk(routes)
+                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                  and isinstance(node.func.value, ast.Name) and node.func.value.id == 'router'}
+        documented = {(method, path) for path, item in self.spec['paths'].items()
+                      if path.startswith(prefix) and item.get('x-service') == 'semantic'
+                      for method in ('get', 'post', 'put', 'patch', 'delete') if method in item}
+        self.assertTrue(actual)
+        self.assertEqual(actual, documented)
+
+    def test_logout_and_download_ownership(self):
+        """El cierre admite visitantes y cada acceso a un trabajo exige una identidad propietaria."""
+        self.assertEqual([], self.spec['paths']['/auth/logout']['post']['security'])
+        owner = self.spec['components']['securitySchemes']['downloadOwnerCookie']
+        self.assertEqual(('apiKey', 'cookie', 'BATCH_DOWNLOAD_OWNER'), (owner['type'], owner['in'], owner['name']))
+        for path, item in self.spec['paths'].items():
+            if not path.startswith('/download-jobs/{jobId}'):
+                continue
+            for method in ('get', 'head', 'post', 'delete'):
+                if method in item:
+                    with self.subTest(path=path, method=method):
+                        self.assertCountEqual([{'sessionCookie': []}, {'downloadOwnerCookie': []}],
+                                              item[method]['security'])
 
     def test_bundle_semantic_search_matches_python_route_and_request(self):
         """La búsqueda de bundles apunta a Semantic y conserva autenticación y entrada documentadas."""

@@ -120,13 +120,23 @@ npm --prefix services/webapp/src/main/resources/frontend test -- --run src/api/d
 
 ## Endpoints
 
-Permisos: 
-- **Público** no requiere sesión; 
-- **Propietario** exige la sesión `USER` o la cookie anónima `BATCH_DOWNLOAD_OWNER`;
-- **Interno** exige `X-Internal-Service-Token`;
-- **Operativo** no tiene autenticación de aplicación y debe restringirse por red. Todas las operaciones `POST`, `PUT`, `PATCH` y `DELETE` realizadas desde el navegador requieren además el token obtenido en `GET /api/v1/auth/csrf`; los endpoints internos no usan CSRF.
+### Acceso desde el dominio público
 
-El contrato público versionado está en [`shared/contracts/openapi/batch-downloader-api.yaml`](shared/contracts/openapi/batch-downloader-api.yaml).
+Usa [https://batchdownloader.dev](https://batchdownloader.dev) o, con Compose local, [http://localhost:3000](http://localhost:3000). La web publica todas las rutas de esta sección, incluidas las administrativas. [Nginx](services/webapp/nginx.conf) envía `/api/v1/locales/` a Translation y el resto de `/api/` a Core.
+
+La columna **Permiso** indica qué exige cada operación una vez que llega al servicio.
+
+- **Público** permite llamar sin sesión previa.
+- **`USER`** y **`ADMIN`** requieren una sesión con el rol indicado. **Cuenta activa** admite ambos roles.
+- **Propietario** exige la sesión de la cuenta que creó el trabajo o, para trabajos anónimos, la cookie `BATCH_DOWNLOAD_OWNER` del navegador que lo creó. Si la identidad no coincide, Core devuelve `404`.
+
+Las operaciones `POST`, `PUT`, `PATCH` y `DELETE` de esta sección requieren además un token CSRF. Esto incluye iniciar y cerrar sesión y crear descargas anónimas. Obtén el token con `GET /api/v1/auth/csrf`, conserva las cookies y envía el valor de `token` en la cabecera indicada por `headerName`.
+
+| Método | Ruta en la web | Permiso | Descripción |
+| --- | --- | --- | --- |
+| `GET` | [`/healthz`](https://batchdownloader.dev/healthz) | Público | Nginx devuelve una respuesta fija. No comprueba los archivos del frontend ni los servicios. |
+| `GET` | [`/openapi.yaml`](https://batchdownloader.dev/openapi.yaml) | Público | [Contrato HTTP versionado](shared/contracts/openapi/batch-downloader-api.yaml). Incluye operaciones con sesión y rutas internas que requieren acceso directo al servicio indicado en `servers`. |
+| `GET` | [`/openapi.json`](https://batchdownloader.dev/openapi.json) | Público | Contrato de solo lectura para herramientas de IA. |
 
 El contrato para herramientas de IA está versionado en [`shared/contracts/openapi/batch-downloader-ai-api.json`](shared/contracts/openapi/batch-downloader-ai-api.json) y se sirve en `/openapi.json`. Incluye exclusivamente siete consultas `GET` sin sesión: búsqueda, filtros, estadísticas y detalle de aplicaciones; listado, filtros y detalle de bundles públicos u oficiales. No incluye autenticación, cookies, CSRF, descargas ni operaciones de usuario, administración o servicios internos.
 
@@ -138,7 +148,7 @@ El contrato para herramientas de IA está versionado en [`shared/contracts/opena
 | `GET` | `/api/health` | Público | Comprueba la salud básica de Core API. |
 | `GET` | `/api/v1/auth/csrf` | Público | Entrega el token CSRF para operaciones mutables. |
 | `POST` | `/api/v1/auth/magic-link/request` | Público | Solicita un enlace de acceso por correo. |
-| `POST` | `/api/v1/auth/magic-link/confirm`, `/api/v1/auth/logout` | Público | Consume el enlace o cierra la sesión de usuario. |
+| `POST` | `/api/v1/auth/magic-link/confirm`, `/api/v1/auth/logout` | Público | Consume el enlace o cierra la sesión. El cierre devuelve `204` aunque no haya sesión previa. |
 | `GET` | `/api/v1/auth/me` | Público | Devuelve la sesión actual o `204`. |
 | `GET`, `PATCH` | `/api/v1/users/me` | `USER` | Consulta o actualiza el perfil propio. |
 | `DELETE` | `/api/v1/users/me` | `USER` | Solicita la eliminación de la cuenta y sus datos. |
@@ -152,14 +162,14 @@ El contrato para herramientas de IA está versionado en [`shared/contracts/opena
 | `GET` | `/api/v1/apps/{appId}` | Público | Obtiene el detalle de una aplicación. |
 | `GET` | `/api/v1/bundles`, `/api/v1/bundles/{bundleId}` | Público | Lista bundles visibles u obtiene uno visible/propio. |
 | `GET` | `/api/v1/bundles/catalog/facets` | Público | Etiquetas y creadores compatibles con la búsqueda de bundles. |
-| `PUT`, `DELETE` | `/api/v1/bundles/{bundleId}/star` | Cuenta activa + CSRF | Añade o retira una estrella por cuenta; los privados no admiten votos. |
+| `PUT`, `DELETE` | `/api/v1/bundles/{bundleId}/star` | Cuenta activa | Añade o retira una estrella por cuenta; los privados no admiten votos. |
 | `POST` | `/api/v1/download-jobs` | Público | Crea un trabajo y asigna su propietario. |
 | `POST` | `/api/v1/download-jobs/linux-preview` | Público | Revisa la compatibilidad y las dependencias de Linux antes de crear un trabajo. |
 | `GET`, `DELETE` | `/api/v1/download-jobs/{jobId}` | Propietario | Consulta o cancela un trabajo. |
 | `GET` | `/api/v1/download-jobs/{jobId}/events` | Propietario | Emite el progreso por SSE. |
 | `GET`, `HEAD` | `/api/v1/download-jobs/{jobId}/file` | Propietario | Entrega ZIP por streaming 200/206 y admite un rango; HEAD consulta metadatos. |
 | `GET` | `/api/v1/download-jobs/{jobId}/file-link` | Propietario | Devuelve la ruta del archivo del mismo origen. |
-| `POST` | `/api/v1/download-jobs/{jobId}/activity`, `/api/v1/download-jobs/{jobId}/complete` | Propietario + CSRF | Registra espera/guardado y confirma automáticamente el archivo cerrado para limpiar. |
+| `POST` | `/api/v1/download-jobs/{jobId}/activity`, `/api/v1/download-jobs/{jobId}/complete` | Propietario | Registra espera/guardado y confirma automáticamente el archivo cerrado para limpiar. |
 | `GET` | `/api/v1/locales/{locale}` | Público | Devuelve el catálogo publicado del idioma solicitado. |
 | `GET` | `/api/v1/seo/metadata`, `/api/v1/seo/html`, `/api/v1/seo/image` | Público | Sirve metadatos, HTML inicial y tarjetas PNG de páginas públicas. |
 | `GET` | `/api/v1/seo/sitemap.xml`, `/api/v1/seo/sitemap/{group}/{page}.xml` | Público | Sirve el índice y las páginas del mapa del sitio. |
@@ -199,7 +209,7 @@ Todas estas rutas exigen sesión `ADMIN`, salvo el login.
 | `GET` | `/api/v1/admin/app-discoveries/{discoveryId}` | `ADMIN` | Consulta un descubrimiento. |
 | `POST` | `/api/v1/admin/app-discoveries/{discoveryId}/apply` | `ADMIN` | Aplica un descubrimiento. |
 | `GET`, `POST` | `/api/v1/admin/scraper/runs` | `ADMIN` | Lista o crea ejecuciones del scraper. |
-| `GET` | `/api/v1/admin/scraper/current`, `/api/v1/admin/scraper/logs`, `/api/v1/admin/scraper/queues`, `/api/v1/admin/scraper/event` | `ADMIN` | Consulta ejecución, logs, colas o el último evento. |
+| `GET` | `/api/v1/admin/scraper/current`, `/api/v1/admin/scraper/logs`, `/api/v1/admin/scraper/queues`, `/api/v1/admin/scraper/event` | `ADMIN` | Consulta la ejecución, los registros, las colas o el estado actual de las colas con su versión. |
 | `GET` | `/api/v1/admin/scraper/failed-items` | `ADMIN` | Lista los elementos del pipeline que siguen fallidos. |
 | `POST` | `/api/v1/admin/scraper/queues/recover-stuck`, `/api/v1/admin/scraper/queues/retry-failed`, `/api/v1/admin/scraper/queues/prune-terminal` | `ADMIN` | Recupera, reintenta o limpia elementos de cola. |
 | `POST` | `/api/v1/admin/scraper/commands` | `ADMIN` | Envía un comando durable al scraper. |
@@ -207,12 +217,32 @@ Todas estas rutas exigen sesión `ADMIN`, salvo el login.
 | `POST` | `/api/v1/admin/scraper/descriptions/regenerate` | `ADMIN` | Solicita la regeneración de descripciones por procedencia. |
 | `GET` | `/api/v1/admin/audit` | `ADMIN` | Consulta la auditoría administrativa. |
 | `GET` | `/api/v1/admin/semantic/overview` | `ADMIN` | Consulta salud, modelo aprovisionado, cobertura e indexador. |
-| `WS` | `/api/v1/admin/scraper/ws` | `ADMIN` | Notifica cambios del scraper. |
+| `GET`, `POST` | `/api/v1/admin/semantic/models` | `ADMIN` | Lista los modelos y la selección actual o importa un ZIP de hasta 2 GiB sin activarlo. |
+| `POST` | `/api/v1/admin/semantic/models/{modelId}/activate` | `ADMIN` | Con `confirmed=true`, solicita la activación del modelo y la reindexación. |
+| `WS` | `/api/v1/admin/scraper/ws` | `ADMIN` | Notifica cambios del scraper al origen web autorizado. |
 
 </details>
 
+### Acceso directo a cada servicio
+
+Las operaciones de esta sección **solo están disponibles en el servicio indicado**. Algunas rutas coinciden con otras de la web. Por ejemplo, `/api/health` comprueba Core en el dominio público y el Scraper en `http://scraper-api:8000`. Los puertos locales son los predeterminados de Compose y se pueden cambiar en `.env`.
+
+| Servicio | Desde el equipo local | Desde la red de Compose |
+| --- | --- | --- |
+| Core | `http://127.0.0.1:8081` | `http://core-api:8080` |
+| Download Worker | `http://127.0.0.1:8084` | `http://download-worker:8080` |
+| Scraper | Sin puerto publicado | `http://scraper-api:8000` |
+| Semántico | `http://127.0.0.1:8001` | `http://semantic-service:8000` |
+| Notification | `http://127.0.0.1:8083` | `http://notification-service:8080` |
+| Translation | `http://127.0.0.1:8085` | `http://translation-service:8080` |
+
+Con Core en marcha, [`GET /v3/api-docs`](http://127.0.0.1:8081/v3/api-docs) devuelve el OpenAPI en JSON que springdoc genera a partir de sus controladores. [Swagger UI](http://127.0.0.1:8081/swagger-ui/index.html) permite explorar ese JSON. Ambos admiten acceso sin sesión **directamente en Core**. En `batchdownloader.dev` esas dos rutas devuelven `404`.
+
+- **Interno** requiere la cabecera `X-Internal-Service-Token` y no usa CSRF.
+- **Operativo** carece de autenticación de aplicación y debe restringirse por red.
+
 <details>
-<summary><strong>Endpoints internos y operativos</strong></summary>
+<summary><strong>Endpoints internos y operativos por servicio</strong></summary>
 
 | Servicio | Método y ruta | Permiso | Descripción |
 | --- | --- | --- | --- |
@@ -224,26 +254,26 @@ Todas estas rutas exigen sesión `ADMIN`, salvo el login.
 | Scraper | `GET /internal/v1/metrics` | Interno | Expone métricas Prometheus del pool. |
 | Scraper | `GET /internal/v1/semantic/documents` | Interno | Pagina documentos para el índice semántico. |
 | Scraper | `GET /internal/v1/semantic/source-status` | Interno | Último run terminado (`completed`, `partial` o `failed`), o `null`; permite indexar después del scraper. |
-| Scraper | `GET /internal/v1/sources/{sourceRef}/resolution` | Interno | Resuelve una fuente validada para descarga. |
-| Scraper | `GET /internal/v1/sources/{sourceRef}/size` | Interno | Revalida tamaño con HEAD sin retener conexión SQL durante la red; devuelve sourceRef y expectedSizeBytes, o null si no puede conocerlo. |
+| Scraper | `GET /internal/v1/sources/{source_ref}/resolution` | Interno | Resuelve una fuente validada para descarga. |
+| Scraper | `GET /internal/v1/sources/{source_ref}/size` | Interno | Revalida tamaño con HEAD sin retener conexión SQL durante la red; devuelve sourceRef y expectedSizeBytes, o null si no puede conocerlo. |
 | Scraper | `POST /internal/v1/content/descriptions/enqueue-missing`, `/internal/v1/content/descriptions/generate` | Interno | Encola descripciones o genera una concreta. |
 | Scraper | `POST /internal/v1/content/descriptions/regenerate` | Interno | Encola la regeneración de descripciones por procedencia. |
 | Scraper | `GET /internal/v1/linux/apps/{app_id}/sources/{source_ref}/profile`, `PUT /internal/v1/linux/apps/{app_id}/sources/{source_ref}/profile` | Interno | Consulta o guarda un perfil de instalación Linux. |
 | Scraper | `GET /internal/v1/linux/apps/{app_id}/dependencies`, `PUT /internal/v1/linux/apps/{app_id}/dependencies` | Interno | Consulta o guarda las dependencias Linux. |
-| Scraper | `POST /internal/v1/admin/apps/{appId}/manual-installer-inspections` | Interno | Crea una inspección de instaladores. |
-| Scraper | `GET /internal/v1/admin/apps/{appId}/manual-installer-inspections/current`, `/internal/v1/admin/apps/{appId}/manual-installer-inspections/{inspectionId}` | Interno | Recupera la inspección actual o una concreta. |
-| Scraper | `POST /internal/v1/admin/apps/{appId}/manual-installer-inspections/{inspectionId}/apply` | Interno | Aplica una inspección revalidada. |
+| Scraper | `POST /internal/v1/admin/apps/{app_id}/manual-installer-inspections` | Interno | Crea una inspección de instaladores. |
+| Scraper | `GET /internal/v1/admin/apps/{app_id}/manual-installer-inspections/current`, `/internal/v1/admin/apps/{app_id}/manual-installer-inspections/{inspection_id}` | Interno | Recupera la inspección actual o una concreta. |
+| Scraper | `POST /internal/v1/admin/apps/{app_id}/manual-installer-inspections/{inspection_id}/apply` | Interno | Aplica una inspección revalidada. |
 | Scraper | `POST /internal/v1/admin/app-discoveries` | Interno | Inicia el descubrimiento de una aplicación. |
-| Scraper | `GET /internal/v1/admin/app-discoveries/{discoveryId}` | Interno | Consulta el descubrimiento. |
-| Scraper | `POST /internal/v1/admin/app-discoveries/{discoveryId}/apply` | Interno | Aplica un descubrimiento revalidado. |
+| Scraper | `GET /internal/v1/admin/app-discoveries/{discovery_id}` | Interno | Consulta el descubrimiento. |
+| Scraper | `POST /internal/v1/admin/app-discoveries/{discovery_id}/apply` | Interno | Aplica un descubrimiento revalidado. |
 | Semántico | `GET /semantic/health`, `/semantic/health/live`, `/semantic/health/ready` | Operativo | Salud general, liveness y readiness. |
 | Semántico | `GET /internal/v1/metrics` | Interno | Expone métricas Prometheus. |
 | Semántico | `POST /internal/v1/semantic/search`, `/internal/v1/semantic/bundles/search` | Interno | Busca aplicaciones o bundles por similitud semántica. |
-| Webapp | `GET /healthz` | Público | Comprueba Nginx y el frontend. |
-| Webapp | `GET /openapi.yaml`, `/openapi.json` | Público | Sirve los contratos versionados de la API y de herramientas de IA, respectivamente. |
+| Semántico | `GET /internal/v1/semantic/models`, `POST /internal/v1/semantic/models` | Interno | Lista los modelos y la selección actual o importa un ZIP sin activarlo. |
+| Semántico | `POST /internal/v1/semantic/models/{model_id}/activate` | Interno | Con `confirmed=true`, registra la activación pendiente para el indexador. |
 | Java | `GET /actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`, `/actuator/info`, `/actuator/prometheus` | Operativo | Salud, información y métricas de Core, Worker, Notification y Translation. |
-| Documentación | `GET /v3/api-docs`, `/swagger-ui/index.html` | Público en Core | OpenAPI y Swagger UI de Core. |
-| Documentación | `GET /openapi.json`, `/docs`, `/redoc` | Operativo | OpenAPI, Swagger UI y ReDoc de Scraper y Semántico. |
+| Core | `GET /v3/api-docs`, `/swagger-ui/index.html` | Operativo | OpenAPI generado y Swagger UI de Core. |
+| Scraper y Semántico | `GET /openapi.json`, `/docs`, `/redoc` | Operativo | Cada servicio ofrece su propio OpenAPI, Swagger UI y ReDoc. En la web, `/openapi.json` corresponde al contrato de IA. |
 
 </details>
 
