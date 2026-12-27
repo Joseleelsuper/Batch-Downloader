@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1166" viewBox="0 0 1440 1166" font-family="Arial, Helvetica, sans-serif" role="img" aria-labelledby="title description" xml:lang="es">
 <title id="title">Batch Downloader · Mapa de pruebas por componente</title>
-<desc id="description">Actions #458 · main · cc52cb23 · 25/12/2026. 35 casos de esta validación · 1.585 anteriores. 1.617 correctas, 0 fallidas y 3 omitidas.</desc>
+<desc id="description">Actions #459 · development · 0b54f372 · 27/12/2026. 0 casos de esta validación · 1.620 anteriores. 1.617 correctas, 0 fallidas y 3 omitidas.</desc>
 <rect x="0.00" y="0.00" width="1440.00" height="1166.00" fill="white"/>
 <text x="22.00" y="56.00" font-size="43" font-weight="700" fill="#102f41" text-anchor="start">1.620 pruebas</text>
 <text x="24.00" y="87.00" font-size="23" font-weight="400" fill="#102f41" text-anchor="start">253 archivos  ·  9 componentes</text>
@@ -2023,52 +2023,52 @@
 <rect x="428.19" y="983.89" width="225.27" height="34.00" fill="#ddf5ee"/>
 <text x="434.19" y="1008.24" font-size="21" font-weight="700" fill="#102f41" text-anchor="start">Calidad</text>
 <text x="647.46" y="1008.24" font-size="21" font-weight="700" fill="#00756f" text-anchor="end">35</text>
-<g><title>scripts/quality/tests/test_http_contract.py · 10</title>
-<rect x="428.59" y="1018.29" width="19.76" height="23.23" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_access_roles_and_csrf · Correcta</title></rect>
-<rect x="449.16" y="1018.29" width="19.76" height="23.23" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_bundle_semantic_search_matches_python_route_and_request · Correcta</title></rect>
-<rect x="469.72" y="1018.29" width="19.76" height="23.23" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_declared_status_and_record_properties · Correcta</title></rect>
-<rect x="428.59" y="1042.32" width="19.76" height="23.23" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_effective_routes_match_controllers · Correcta</title></rect>
-<rect x="449.16" y="1042.32" width="19.76" height="23.23" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_frontend_literal_routes_exist · Correcta</title></rect>
-<rect x="469.72" y="1042.32" width="19.76" height="23.23" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_internal_semantic_models_match_router · Correcta</title></rect>
-<rect x="428.59" y="1066.36" width="30.05" height="15.22" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_internal_servers_and_access · Correcta</title></rect>
-<rect x="459.44" y="1066.36" width="30.05" height="15.22" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_logout_and_download_ownership · Correcta</title></rect>
-<rect x="428.59" y="1082.38" width="30.05" height="15.22" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_scraper_size_probe_matches_python_route_and_model · Correcta</title></rect>
-<rect x="459.44" y="1082.38" width="30.05" height="15.22" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_semantic_source_status_matches_python_route_and_nullable_model · Correcta</title></rect>
+<g opacity="0.5"><title>scripts/quality/tests/test_http_contract.py · 10</title>
+<rect x="428.59" y="1018.29" width="19.76" height="23.23" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_access_roles_and_csrf · Correcta (resultado anterior)</title></rect>
+<rect x="449.16" y="1018.29" width="19.76" height="23.23" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_bundle_semantic_search_matches_python_route_and_request · Correcta (resultado anterior)</title></rect>
+<rect x="469.72" y="1018.29" width="19.76" height="23.23" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_declared_status_and_record_properties · Correcta (resultado anterior)</title></rect>
+<rect x="428.59" y="1042.32" width="19.76" height="23.23" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_effective_routes_match_controllers · Correcta (resultado anterior)</title></rect>
+<rect x="449.16" y="1042.32" width="19.76" height="23.23" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_frontend_literal_routes_exist · Correcta (resultado anterior)</title></rect>
+<rect x="469.72" y="1042.32" width="19.76" height="23.23" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_internal_semantic_models_match_router · Correcta (resultado anterior)</title></rect>
+<rect x="428.59" y="1066.36" width="30.05" height="15.22" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_internal_servers_and_access · Correcta (resultado anterior)</title></rect>
+<rect x="459.44" y="1066.36" width="30.05" height="15.22" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_logout_and_download_ownership · Correcta (resultado anterior)</title></rect>
+<rect x="428.59" y="1082.38" width="30.05" height="15.22" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_scraper_size_probe_matches_python_route_and_model · Correcta (resultado anterior)</title></rect>
+<rect x="459.44" y="1082.38" width="30.05" height="15.22" fill="#38b5a9"><title>test_http_contract.py · HttpContractTest.test_semantic_source_status_matches_python_route_and_nullable_model · Correcta (resultado anterior)</title></rect>
 </g>
-<g><title>scripts/quality/tests/test_reuse_pr_validation.py · 10</title>
-<rect x="493.68" y="1018.29" width="19.76" height="23.23" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_api_failure_requires_normal_tests · Correcta</title></rect>
-<rect x="514.25" y="1018.29" width="19.76" height="23.23" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_commit_without_a_merged_main_pr_requires_normal_tests · Correcta</title></rect>
-<rect x="534.81" y="1018.29" width="19.76" height="23.23" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_corrupt_or_unexpected_archive_requires_normal_tests · Correcta</title></rect>
-<rect x="493.68" y="1042.32" width="19.76" height="23.23" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_different_tree_requires_normal_tests · Correcta</title></rect>
-<rect x="514.25" y="1042.32" width="19.76" height="23.23" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_does_not_fall_back_to_an_older_success_after_a_failed_or_pending_run · Correcta</title></rect>
-<rect x="534.81" y="1042.32" width="19.76" height="23.23" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_main_push_only_skips_when_validation_is_reusable · Correcta</title></rect>
-<rect x="493.68" y="1066.36" width="30.05" height="15.22" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_manual_rerun_forces_validation · Correcta</title></rect>
-<rect x="524.53" y="1066.36" width="30.05" height="15.22" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_missing_expired_or_oversized_evidence_requires_normal_tests · Correcta</title></rect>
-<rect x="493.68" y="1082.38" width="30.05" height="15.22" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_other_events_never_skip_tests_or_query_github · Correcta</title></rect>
-<rect x="524.53" y="1082.38" width="30.05" height="15.22" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_reuses_successful_pr_only_for_the_exact_merged_tree · Correcta</title></rect>
+<g opacity="0.5"><title>scripts/quality/tests/test_reuse_pr_validation.py · 10</title>
+<rect x="493.68" y="1018.29" width="19.76" height="23.23" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_api_failure_requires_normal_tests · Correcta (resultado anterior)</title></rect>
+<rect x="514.25" y="1018.29" width="19.76" height="23.23" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_commit_without_a_merged_main_pr_requires_normal_tests · Correcta (resultado anterior)</title></rect>
+<rect x="534.81" y="1018.29" width="19.76" height="23.23" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_corrupt_or_unexpected_archive_requires_normal_tests · Correcta (resultado anterior)</title></rect>
+<rect x="493.68" y="1042.32" width="19.76" height="23.23" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_different_tree_requires_normal_tests · Correcta (resultado anterior)</title></rect>
+<rect x="514.25" y="1042.32" width="19.76" height="23.23" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_does_not_fall_back_to_an_older_success_after_a_failed_or_pending_run · Correcta (resultado anterior)</title></rect>
+<rect x="534.81" y="1042.32" width="19.76" height="23.23" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_main_push_only_skips_when_validation_is_reusable · Correcta (resultado anterior)</title></rect>
+<rect x="493.68" y="1066.36" width="30.05" height="15.22" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_manual_rerun_forces_validation · Correcta (resultado anterior)</title></rect>
+<rect x="524.53" y="1066.36" width="30.05" height="15.22" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_missing_expired_or_oversized_evidence_requires_normal_tests · Correcta (resultado anterior)</title></rect>
+<rect x="493.68" y="1082.38" width="30.05" height="15.22" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_other_events_never_skip_tests_or_query_github · Correcta (resultado anterior)</title></rect>
+<rect x="524.53" y="1082.38" width="30.05" height="15.22" fill="#20a88f"><title>test_reuse_pr_validation.py · ReusePrValidationTest.test_reuses_successful_pr_only_for_the_exact_merged_tree · Correcta (resultado anterior)</title></rect>
 </g>
-<g><title>scripts/quality/tests/test_treemap.py · 6</title>
-<rect x="558.77" y="1018.29" width="23.65" height="18.38" fill="#54bfa8"><title>test_treemap.py · TestTreemap.test_junit_preserves_cases_without_publishing_logs_or_parameter_values · Correcta</title></rect>
-<rect x="583.22" y="1018.29" width="23.65" height="18.38" fill="#54bfa8"><title>test_treemap.py · TestTreemap.test_latest_branch_is_public_and_pr_preview_cannot_change_its_history · Correcta</title></rect>
-<rect x="607.67" y="1018.29" width="23.65" height="18.38" fill="#54bfa8"><title>test_treemap.py · TestTreemap.test_only_pushes_and_dispatches_to_code_branches_can_publish · Correcta</title></rect>
-<rect x="558.77" y="1037.47" width="23.65" height="18.38" fill="#54bfa8"><title>test_treemap.py · TestTreemap.test_partial_runs_keep_only_tracked_files_and_never_mix_branches · Correcta</title></rect>
-<rect x="583.22" y="1037.47" width="23.65" height="18.38" fill="#54bfa8"><title>test_treemap.py · TestTreemap.test_script_directories_and_new_python_files_get_their_own_areas · Correcta</title></rect>
-<rect x="607.67" y="1037.47" width="23.65" height="18.38" fill="#54bfa8"><title>test_treemap.py · TestTreemap.test_unittest_keeps_failures_and_counts_subtests_once · Correcta</title></rect>
+<g opacity="0.5"><title>scripts/quality/tests/test_treemap.py · 6</title>
+<rect x="558.77" y="1018.29" width="23.65" height="18.38" fill="#54bfa8"><title>test_treemap.py · TestTreemap.test_junit_preserves_cases_without_publishing_logs_or_parameter_values · Correcta (resultado anterior)</title></rect>
+<rect x="583.22" y="1018.29" width="23.65" height="18.38" fill="#54bfa8"><title>test_treemap.py · TestTreemap.test_latest_branch_is_public_and_pr_preview_cannot_change_its_history · Correcta (resultado anterior)</title></rect>
+<rect x="607.67" y="1018.29" width="23.65" height="18.38" fill="#54bfa8"><title>test_treemap.py · TestTreemap.test_only_pushes_and_dispatches_to_code_branches_can_publish · Correcta (resultado anterior)</title></rect>
+<rect x="558.77" y="1037.47" width="23.65" height="18.38" fill="#54bfa8"><title>test_treemap.py · TestTreemap.test_partial_runs_keep_only_tracked_files_and_never_mix_branches · Correcta (resultado anterior)</title></rect>
+<rect x="583.22" y="1037.47" width="23.65" height="18.38" fill="#54bfa8"><title>test_treemap.py · TestTreemap.test_script_directories_and_new_python_files_get_their_own_areas · Correcta (resultado anterior)</title></rect>
+<rect x="607.67" y="1037.47" width="23.65" height="18.38" fill="#54bfa8"><title>test_treemap.py · TestTreemap.test_unittest_keeps_failures_and_counts_subtests_once · Correcta (resultado anterior)</title></rect>
 </g>
-<g><title>scripts/quality/tests/test_workflow_changes.py · 6</title>
-<rect x="558.77" y="1060.05" width="23.65" height="18.38" fill="#219d90"><title>test_workflow_changes.py · WorkflowChangesTest.test_feature_pull_requests_are_checked_before_development_merge · Correcta</title></rect>
-<rect x="583.22" y="1060.05" width="23.65" height="18.38" fill="#219d90"><title>test_workflow_changes.py · WorkflowChangesTest.test_manual_dispatch_runs_every_suite_without_a_git_diff · Correcta</title></rect>
-<rect x="607.67" y="1060.05" width="23.65" height="18.38" fill="#219d90"><title>test_workflow_changes.py · WorkflowChangesTest.test_readme_change_does_not_run_unrelated_suites · Correcta</title></rect>
-<rect x="558.77" y="1079.22" width="23.65" height="18.38" fill="#219d90"><title>test_workflow_changes.py · WorkflowChangesTest.test_replica_override_runs_compose_and_download_recovery · Correcta</title></rect>
-<rect x="583.22" y="1079.22" width="23.65" height="18.38" fill="#219d90"><title>test_workflow_changes.py · WorkflowChangesTest.test_shared_locale_runs_java_frontend_and_download_flow · Correcta</title></rect>
-<rect x="607.67" y="1079.22" width="23.65" height="18.38" fill="#219d90"><title>test_workflow_changes.py · WorkflowChangesTest.test_workflow_change_runs_every_suite · Correcta</title></rect>
+<g opacity="0.5"><title>scripts/quality/tests/test_workflow_changes.py · 6</title>
+<rect x="558.77" y="1060.05" width="23.65" height="18.38" fill="#219d90"><title>test_workflow_changes.py · WorkflowChangesTest.test_feature_pull_requests_are_checked_before_development_merge · Correcta (resultado anterior)</title></rect>
+<rect x="583.22" y="1060.05" width="23.65" height="18.38" fill="#219d90"><title>test_workflow_changes.py · WorkflowChangesTest.test_manual_dispatch_runs_every_suite_without_a_git_diff · Correcta (resultado anterior)</title></rect>
+<rect x="607.67" y="1060.05" width="23.65" height="18.38" fill="#219d90"><title>test_workflow_changes.py · WorkflowChangesTest.test_readme_change_does_not_run_unrelated_suites · Correcta (resultado anterior)</title></rect>
+<rect x="558.77" y="1079.22" width="23.65" height="18.38" fill="#219d90"><title>test_workflow_changes.py · WorkflowChangesTest.test_replica_override_runs_compose_and_download_recovery · Correcta (resultado anterior)</title></rect>
+<rect x="583.22" y="1079.22" width="23.65" height="18.38" fill="#219d90"><title>test_workflow_changes.py · WorkflowChangesTest.test_shared_locale_runs_java_frontend_and_download_flow · Correcta (resultado anterior)</title></rect>
+<rect x="607.67" y="1079.22" width="23.65" height="18.38" fill="#219d90"><title>test_workflow_changes.py · WorkflowChangesTest.test_workflow_change_runs_every_suite · Correcta (resultado anterior)</title></rect>
 </g>
-<g><title>scripts/quality/tests/test_ai_openapi.py · 2</title>
-<rect x="635.52" y="1018.29" width="17.54" height="25.29" fill="#6acbb0"><title>test_ai_openapi.py · AiOpenApiTest.test_components_are_complete_and_exclude_unrelated_contracts · Correcta</title></rect>
-<rect x="635.52" y="1044.38" width="17.54" height="25.29" fill="#6acbb0"><title>test_ai_openapi.py · AiOpenApiTest.test_only_anonymous_catalog_reads_are_exposed · Correcta</title></rect>
+<g opacity="0.5"><title>scripts/quality/tests/test_ai_openapi.py · 2</title>
+<rect x="635.52" y="1018.29" width="17.54" height="25.29" fill="#6acbb0"><title>test_ai_openapi.py · AiOpenApiTest.test_components_are_complete_and_exclude_unrelated_contracts · Correcta (resultado anterior)</title></rect>
+<rect x="635.52" y="1044.38" width="17.54" height="25.29" fill="#6acbb0"><title>test_ai_openapi.py · AiOpenApiTest.test_only_anonymous_catalog_reads_are_exposed · Correcta (resultado anterior)</title></rect>
 </g>
-<g><title>scripts/quality/tests/test_workflow_reuse.py · 1</title>
-<rect x="635.52" y="1072.31" width="17.54" height="25.29" fill="#38b5a9"><title>test_workflow_reuse.py · WorkflowReuseTest.test_only_main_pushes_reuse_evidence_recorded_by_main_pull_requests · Correcta</title></rect>
+<g opacity="0.5"><title>scripts/quality/tests/test_workflow_reuse.py · 1</title>
+<rect x="635.52" y="1072.31" width="17.54" height="25.29" fill="#38b5a9"><title>test_workflow_reuse.py · WorkflowReuseTest.test_only_main_pushes_reuse_evidence_recorded_by_main_pull_requests · Correcta (resultado anterior)</title></rect>
 </g>
 </g>
 <g><title>Despliegue · 20</title>
@@ -2348,6 +2348,6 @@
 </g>
 </g>
 </g>
-<text x="24.00" y="1140.00" font-size="21" font-weight="400" fill="#102f41" text-anchor="start">35 casos de esta validación · 1.585 anteriores</text>
-<text x="1416.00" y="1140.00" font-size="21" font-weight="400" fill="#102f41" text-anchor="end">Actions #458 · main · cc52cb23 · 25/12/2026</text>
+<text x="24.00" y="1140.00" font-size="21" font-weight="400" fill="#102f41" text-anchor="start">0 casos de esta validación · 1.620 anteriores</text>
+<text x="1416.00" y="1140.00" font-size="21" font-weight="400" fill="#102f41" text-anchor="end">Actions #459 · development · 0b54f372 · 27/12/2026</text>
 </svg>
