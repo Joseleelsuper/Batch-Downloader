@@ -1,4 +1,4 @@
-"""Recalcula las tablas del anexo F sobre los registros guardados. No accede a la red."""
+"""Recalcula las tablas del apartado D.5 sobre los registros guardados. No accede a la red."""
 from __future__ import annotations
 
 import argparse

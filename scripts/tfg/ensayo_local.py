@@ -1,4 +1,4 @@
-"""Acceso a la copia aislada de Batch Downloader para los ensayos del anexo F."""
+"""Acceso a la copia aislada de Batch Downloader para los ensayos del apartado D.5."""
 from __future__ import annotations
 
 import json
