@@ -104,8 +104,8 @@ public class AdminAppRepository {
                 (id, winstall_id, slug, name, normalized_name, description, long_description,
                  long_description_en,
                  long_description_status, publisher, icon_url, official_url, latest_version,
-                 app_status, metadata_json, version, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, JSON_OBJECT('source', 'admin'), 0, ?, ?)
+                 app_status, metadata_json, operating_systems_json, version, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, JSON_OBJECT('source', 'admin'), JSON_ARRAY(), 0, ?, ?)
                 """,
                 UuidBytes.fromUuid(id),
                 winstallId,
