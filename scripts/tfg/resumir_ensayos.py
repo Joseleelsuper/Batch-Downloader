@@ -161,9 +161,73 @@ def descargas(raiz: Path) -> dict:
             "lotes": por_lote}
 
 
+def plataformas(raiz: Path) -> dict:
+    plan = leer(raiz / "muestra.json")
+    resolucion = leer(raiz / "resolucion.json")
+    entrega = leer(raiz / "entrega.json")
+    for datos in (resolucion, entrega):
+        exigir(plan["revision"] == datos["revision"] and plan["fijadoUTC"] < datos["inicioUTC"]
+               < datos["finUTC"], "Revisión o cronología incorrecta")
+    fichas, fuentes = plan["fichas"], plan["fuentes"]
+    exigir(len({x["appId"] for x in fichas}) == len(fichas) == 16, "Fichas incorrectas")
+    exigir(len({x["sourceRef"] for x in fuentes}) == len(fuentes) == 27 and
+           entrega["huellaFuentes"] == hashlib.sha256(filas_fuentes([fuentes]).encode()).hexdigest(),
+           "Fuentes incorrectas")
+    sistemas = ("windows", "linux", "macos")
+    filas = resolucion["resultados"]
+    for ficha, r in zip(fichas, filas, strict=True):
+        exigir(ficha.items() <= r.items() and r["s"] >= 0, "Resolución ajena a la muestra")
+        if "error" not in r:
+            exigir(sum(r["sistemas"].values()) == r["trazas"]["publication"]["publishable"]
+                   == sum(r["vias"].values()), "Conteos de publicación incoherentes")
+    resumen = {"resolucion": {}, "entrega": {}}
+    for clave in ["total", *sorted({x["estrategia"] for x in fichas})]:
+        grupo = [x for x in filas if clave in ("total", x["estrategia"])]
+        motivos = Counter()
+        for r in grupo:
+            if "error" in r:
+                motivos[r["error"]] += 1
+                continue
+            for via in ("direct", "fallback"):
+                for campo in ("errors", "rejected"):
+                    motivos.update(r["trazas"][via][campo])
+        resumen["resolucion"][clave] = {
+            "n": len(grupo), "conBinario": sum(bool(r["sistemas"]) for r in grupo),
+            "porSistema": {so: sum(so in r["sistemas"] for r in grupo) for so in sistemas},
+            "medianaS": median(x["s"] for x in grupo), "incidencias": motivos,
+        }
+    intentos = []
+    for fuente, t in zip(fuentes, entrega["resultados"], strict=True):
+        x, = t["elementos"]
+        exigir(all(x[k] == fuente[k] for k in ("appId", "slug", "sourceRef", "sistema")),
+               "Entrega ajena a la muestra")
+        if x["verificado"] or x["manual"]:
+            exigir("zip" in t and x["verificado"] != x["manual"] and t["zip"]["bytes"] > 0
+                   and len(t["zip"]["sha256"]) == 64, "Falta acreditar el ZIP")
+        if x["verificado"]:
+            exigir(x["estado"] == "COMPLETED" and x["bytes"] > 0 and len(x["sha256"]) == 64
+                   and (x["sistema"] != "linux" or x.get("receta")), "Binario sin verificar")
+        motivo = (t.get("errorVerificacion") or t.get("errorEntrega") or x.get("error") or t.get("error"))
+        estado = "binario" if x["verificado"] else "manual" if x["manual"] else "fallo"
+        intentos.append((fuente, estado, motivo, t.get("s", {}).get("total"), x.get("receta")))
+    for so in sistemas:
+        muestra = [i for i in intentos if i[0]["sistema"] == so]
+        exigir(len(muestra) == 9, "Tamaño por plataforma incorrecto")
+        por_via = {}
+        for clave in ["total", *sorted({i[0]["estrategia"] for i in muestra})]:
+            grupo = [i for i in muestra if clave in ("total", i[0]["estrategia"])]
+            por_via[clave] = {"n": len(grupo), "estados": Counter(i[1] for i in grupo),
+                              "motivos": Counter(i[2] for i in grupo if i[2]),
+                              "recetas": Counter(i[4] for i in grupo if i[4]),
+                              "segundosHastaZip": estadisticas([i[3] for i in grupo])}
+        resumen["entrega"][so] = por_via
+    return resumen
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--datos", type=Path, default=DATOS, help="Carpeta con los registros del ensayo")
     args = parser.parse_args()
-    print(json.dumps({"busqueda": busqueda(args.datos), "descargas": descargas(args.datos)},
+    comparar = plataformas if leer(args.datos / "consultas.json").get("bilingue") else descargas
+    print(json.dumps({"busqueda": busqueda(args.datos), "descargas": comparar(args.datos)},
                      ensure_ascii=False, indent=2, allow_nan=False))
