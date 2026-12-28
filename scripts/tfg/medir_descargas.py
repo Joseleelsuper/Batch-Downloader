@@ -18,6 +18,8 @@ RUTA = "/api/v1/download-jobs"
 CON_ARCHIVO = {"READY", "PARTIAL", "MANUAL_ONLY"}
 TERMINALES = CON_ARCHIVO | {"FAILED", "CANCELLED", "EXPIRED"}
 FASES = ("queue_wait", "resolution", "transfer", "packaging_wait", "packaging")
+FORMATOS = {"windows": (".exe", ".msi"), "macos": (".dmg", ".pkg", ".zip"),
+            "linux": (".deb", ".rpm", ".appimage", ".tar.gz", ".tar.xz", ".tar.bz2", ".zip")}
 SERIE = re.compile(
     r'download_worker_(phase|queue_wait|packaging_wait)_seconds_(sum|count)'
     r'\{([^}]*)\}\s+([0-9.eE+-]+)'
@@ -79,6 +81,33 @@ def resumen(fichero) -> tuple[int, str]:
     return tamano, digest.hexdigest()
 
 
+def verificar_linux(z, usados: set, item: dict, ruta: str, trabajo: dict):
+    """Contrasta la receta y las huellas del lote individual sin ejecutar el instalador."""
+    recursos = Path(__file__).resolve().parents[2] / "services/download-worker/src/main/resources/linux-installer"
+    usados.update(x for x in (recursos / "resources.list").read_text().splitlines() if x and not x.startswith("#"))
+    componente = f"config/components/{item['appId']}.json"
+    usados.update({componente, "config/bundle.json", "config/packages.conf", "checksums.sha256"})
+    receta = json.loads(z.read(componente))
+    if (json.loads(z.read("config/bundle.json"))["id"] != trabajo["id"]
+            or receta["appId"] != item["appId"] or receta["sourceRef"] != item["sourceRef"]
+            or receta["filename"] != ruta or receta["sizeBytes"] != item["bytes"]
+            or receta["sha256"] != item["sha256"]):
+        raise ValueError("componente_inconsistente")
+    if "signatureFile" in receta:
+        usados.add(f"signatures/{item['appId']}.asc")
+        if receta["signatureFile"] not in usados or not receta["signatureFile"].startswith("signatures/"):
+            raise ValueError("ruta_firma_invalida")
+    pendientes = usados - {"checksums.sha256"}
+    for linea in z.read("checksums.sha256").decode().splitlines():
+        huella, _, nombre = linea.partition("  ")
+        if nombre not in pendientes or hashlib.sha256(z.read(nombre)).hexdigest() != huella:
+            raise ValueError("huella_linux_invalida")
+        pendientes.remove(nombre)
+    if pendientes:
+        raise ValueError("faltan_huellas_linux")
+    item["receta"] = receta["profile"]["strategy"]
+
+
 def verificar(archivo, trabajo: dict, elementos: list[dict]) -> dict:
     """Comprueba el contenedor y enlaza cada entrada con la fuente elegida antes del ensayo."""
     archivo.seek(0)
@@ -120,7 +149,8 @@ def verificar(archivo, trabajo: dict, elementos: list[dict]) -> dict:
                     item["manual"] = True
                 continue
             nombre = PurePosixPath(ruta)
-            if (nombre.name != ruta or nombre.suffix.lower() not in {".exe", ".msi"}
+            sistema = item.get("sistema", "windows")
+            if (nombre.name != ruta or not ruta.lower().endswith(FORMATOS[sistema])
                     or dato["filename"] != ruta or dato.get("manualShortcut")):
                 raise ValueError("entrada_invalida")
             with z.open(ruta) as binario:
@@ -129,6 +159,8 @@ def verificar(archivo, trabajo: dict, elementos: list[dict]) -> dict:
                     or detalle["status"] != "COMPLETED" or huella != detalle["sha256"]):
                 raise ValueError("instalador_inconsistente")
             item.update(verificado=True, bytes=peso, sha256=huella, formato=nombre.suffix.lower())
+            if sistema == "linux":
+                verificar_linux(z, usados, item, ruta, trabajo)
         if set(nombres) != usados:
             raise ValueError("entradas_sin_declarar")
     return {"bytes": tamano, "sha256": firma, "versionManifiesto": 3}
@@ -137,16 +169,19 @@ def verificar(archivo, trabajo: dict, elementos: list[dict]) -> dict:
 def filas_fuentes(lotes: list[list[dict]]) -> str:
     campos = ("sourceRef", "appId", "slug", "sistema", "arquitectura", "archivo",
               "version", "bytesPrevistos", "vigenteHastaUTC")
+    if "estrategia" in lotes[0][0]:
+        campos += ("estrategia",)
     return "\n".join(sorted("\t".join(str(x[k]) for k in campos) for g in lotes for x in g))
 
 
 def comprobar_fuentes(proyecto: str, lotes: list[list[dict]]) -> str:
-    """Contrasta las 16 referencias antes de cada ronda, sin extraer URL ni credenciales."""
+    """Contrasta las referencias antes de cada ronda, sin extraer URL ni credenciales."""
     fichas = [x for g in lotes for x in g]
     ids = ",".join(f"UUID_TO_BIN('{UUID(x['sourceRef'])}')" for x in fichas)
+    estrategia = ", r.metadata_json->>'$.candidate_source'" if "estrategia" in fichas[0] else ""
     consulta = f"""
         SELECT BIN_TO_UUID(r.id), BIN_TO_UUID(a.id), a.slug, d.operating_system, d.architecture,
-               r.filename, r.version, r.size_bytes, r.expires_at
+               r.filename, r.version, r.size_bytes, r.expires_at{estrategia}
           FROM resolved_sources r
           JOIN download_sources d ON d.id = r.download_source_id
           JOIN software_apps a ON a.id = d.software_app_id
@@ -186,7 +221,7 @@ def medir(web: Servicio, worker: Servicio, lote: list[dict], peticion: dict) -> 
     antes = medir_en_reposo(worker)
     elementos = [
         {"slug": x["slug"], "appId": x["appId"], "sourceRef": x["sourceRef"],
-         "manual": False, "verificado": False}
+         "sistema": x["sistema"], "manual": False, "verificado": False}
         for x in lote
     ]
     tiempos = {"aceptacion": None, "preparacion": None, "cliente": None, "total": None}

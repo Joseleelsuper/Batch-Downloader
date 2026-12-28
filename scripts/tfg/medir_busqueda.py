@@ -14,6 +14,19 @@ MODOS = ("lexical", "semantic")
 CONTROL = "diseñar diagramas de flujo"
 
 
+def validar_consultas(plan: dict) -> None:
+    consultas = plan["consultas"]
+    textos = {x["consulta"].strip().casefold() for x in consultas}
+    n = 50 if plan.get("bilingue") else 30
+    if (len(consultas) != n or len(textos) != n or "" in textos or CONTROL.casefold() in textos
+            or len({x["id"] for x in consultas}) != n):
+        raise ValueError(f"Se requieren {n} identificadores y textos distintos del control.")
+    for c in consultas:
+        if (bool(c["pertinentes"]) == (c["tipo"] == "sin_respuesta")
+                or c["tipo"] == "ambigua" and len(set(c["pertinentes"])) < 2):
+            raise ValueError("Juicio de pertinencia incorrecto en " + c["id"])
+
+
 def estado(web: Servicio, motor: Servicio, proyecto: str) -> dict:
     salud = motor.leer("/semantic/health")
     catalogo = web.leer("/api/v1/apps/stats")
@@ -104,9 +117,7 @@ def main():
     protocolo = json.loads((args.datos / "consultas.json").read_text(encoding="utf-8"))
     comprobar_revision(protocolo["revision"])
     consultas, filtros = protocolo["consultas"], protocolo["filtros"]
-    textos = {x["consulta"].strip().casefold() for x in consultas}
-    if len(consultas) != 30 or len(textos) != 30 or CONTROL.casefold() in textos:
-        raise SystemExit("Se requieren 30 textos distintos de la consulta de control.")
+    validar_consultas(protocolo)
 
     web = Servicio(args.proyecto)
     motor = Servicio(args.proyecto, "semantic-service", 8000)
@@ -127,10 +138,11 @@ def main():
                   fila.get("error", ""), flush=True)
     datos["finUTC"] = ahora()
     datos["despues"] = estado(web, motor, args.proyecto)
-    # Este diagnóstico no forma parte de los sesenta resultados ni de sus tiempos.
-    ejemplo = next(c for c in consultas if c["id"] == "S01")
+    # El diagnóstico de diciembre queda fuera de las métricas.
     try:
-        datos["ejemploPosterior"] = ejemplo_nordpass(web, args.proyecto, ejemplo)
+        if not protocolo.get("bilingue"):
+            ejemplo = next(c for c in consultas if c["id"] == "S01")
+            datos["ejemploPosterior"] = ejemplo_nordpass(web, args.proyecto, ejemplo)
     finally:
         guardar(args.salida, datos)
     if datos["antes"] != datos["despues"]:

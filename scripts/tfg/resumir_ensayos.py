@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import median
 
 from ensayo_local import DATOS
-from medir_busqueda import MODOS
+from medir_busqueda import MODOS, validar_consultas
 from medir_descargas import FASES, filas_fuentes, ruta_lote
 
 
@@ -33,8 +33,13 @@ def busqueda(raiz: Path) -> dict:
     plan = leer(raiz / "consultas.json")
     datos = leer(raiz / "busqueda.json")
     consultas = {c["id"]: c for c in plan["consultas"]}
-    exigir(Counter(c["tipo"] for c in consultas.values()) == {"nombre": 10, "tarea": 10,
-           "sinónimos": 10} and len(plan["consultas"]) == 30, "Muestra de consultas incorrecta")
+    validar_consultas(plan)
+    tipos = {"nombre": 10, "tarea": 10, "sinónimos": 10}
+    if plan.get("bilingue"):
+        tipos.update({"tarea": 20, "ambigua": 4, "sin_respuesta": 6})
+        exigir(Counter(c["idioma"] for c in consultas.values() if c["tipo"] == "tarea")
+               == {"es": 10, "en": 10}, "Faltan tareas en español o inglés")
+    exigir(Counter(c["tipo"] for c in consultas.values()) == tipos, "Muestra de consultas incorrecta")
     exigir(plan["revision"] == datos["revision"] and plan["filtros"] == datos["filtros"]
            and plan["fijadoUTC"] < datos["inicioUTC"] and datos["antes"] == datos["despues"],
            "Cambió la revisión, el protocolo, el catálogo o el índice")
@@ -45,7 +50,7 @@ def busqueda(raiz: Path) -> dict:
 
     filas = datos["resultados"]
     claves = {(x["id"], x["solicitado"]) for x in filas}
-    exigir(len(filas) == 60 and claves == {(i, m) for i in consultas for m in MODOS},
+    exigir(len(filas) == 2 * len(consultas) and claves == {(i, m) for i in consultas for m in MODOS},
            "Se necesitan dos respuestas por consulta")
     for x in filas:
         if "error" in x:
@@ -62,8 +67,16 @@ def busqueda(raiz: Path) -> dict:
         exigir(puesto == x["posicion"], "Primera posición incorrecta en " + x["id"])
 
     resumen = {}
-    for tipo in ("nombre", "tarea", "sinónimos", "total"):
-        grupo = [x for x in filas if tipo == "total" or consultas[x["id"]]["tipo"] == tipo]
+    grupos = list(tipos) + ["total"]
+    if plan.get("bilingue"):
+        grupos.extend(["es", "en", "tarea_es", "tarea_en"])
+    for tipo in grupos:
+        grupo = []
+        for x in filas:
+            c = consultas[x["id"]]
+            if c["tipo"] == tipo or (c["tipo"] != "sin_respuesta" and tipo in
+                    ("total", c.get("idioma"), c["tipo"] + "_" + c.get("idioma", ""))):
+                grupo.append(x)
         aciertos = {}
         resultados = {}
         for modo in MODOS:
@@ -71,15 +84,26 @@ def busqueda(raiz: Path) -> dict:
             aciertos[modo] = {x["id"] for x in seleccion if x.get("posicion")}
             posiciones = [x["posicion"] for x in seleccion if x.get("posicion")]
             resultados[modo] = {
-                "aciertos": len(posiciones), "consultas": len(seleccion),
-                "medianaPrimerAcierto": median(posiciones) if posiciones else None,
-                "sinAcierto": [x["id"] for x in seleccion if not x.get("posicion")],
-                "sinResultados": [x["id"] for x in seleccion if x.get("total") == 0],
+                "consultas": len(seleccion),
+                "sinResultados": [x["id"] for x in seleccion if "error" not in x and x["total"] == 0],
                 "errores": [x["id"] for x in seleccion if "error" in x],
                 "respaldoLiteral": [x["id"] for x in seleccion if modo == "semantic"
                                     and x.get("aplicado") == "lexical"],
                 "medianaMs": estadisticas([x["ms"] for x in seleccion if "error" not in x])["mediana"],
             }
+            if tipo == "sin_respuesta":
+                resultados[modo]["falsosPositivos"] = [x["id"] for x in seleccion
+                                                      if "error" not in x and x["total"] > 0]
+                continue
+            resultados[modo].update(aciertos=len(posiciones),
+                                    medianaPrimerAcierto=median(posiciones) if posiciones else None,
+                                    sinAcierto=[x["id"] for x in seleccion if not x.get("posicion")])
+            if plan.get("bilingue"):
+                resultados[modo].update(top1=posiciones.count(1), top3=sum(p <= 3 for p in posiciones),
+                                        mrr5=sum(1 / p for p in posiciones) / len(seleccion))
+        if tipo == "sin_respuesta":
+            resumen[tipo] = resultados
+            continue
         literal, semantico = [aciertos[modo] for modo in MODOS]
         resultados["parejas"] = {
             "ambos": len(literal & semantico), "soloLiteral": len(literal - semantico),
@@ -137,9 +161,73 @@ def descargas(raiz: Path) -> dict:
             "lotes": por_lote}
 
 
+def plataformas(raiz: Path) -> dict:
+    plan = leer(raiz / "muestra.json")
+    resolucion = leer(raiz / "resolucion.json")
+    entrega = leer(raiz / "entrega.json")
+    for datos in (resolucion, entrega):
+        exigir(plan["revision"] == datos["revision"] and plan["fijadoUTC"] < datos["inicioUTC"]
+               < datos["finUTC"], "Revisión o cronología incorrecta")
+    fichas, fuentes = plan["fichas"], plan["fuentes"]
+    exigir(len({x["appId"] for x in fichas}) == len(fichas) == 16, "Fichas incorrectas")
+    exigir(len({x["sourceRef"] for x in fuentes}) == len(fuentes) == 27 and
+           entrega["huellaFuentes"] == hashlib.sha256(filas_fuentes([fuentes]).encode()).hexdigest(),
+           "Fuentes incorrectas")
+    sistemas = ("windows", "linux", "macos")
+    filas = resolucion["resultados"]
+    for ficha, r in zip(fichas, filas, strict=True):
+        exigir(ficha.items() <= r.items() and r["s"] >= 0, "Resolución ajena a la muestra")
+        if "error" not in r:
+            exigir(sum(r["sistemas"].values()) == r["trazas"]["publication"]["publishable"]
+                   == sum(r["vias"].values()), "Conteos de publicación incoherentes")
+    resumen = {"resolucion": {}, "entrega": {}}
+    for clave in ["total", *sorted({x["estrategia"] for x in fichas})]:
+        grupo = [x for x in filas if clave in ("total", x["estrategia"])]
+        motivos = Counter()
+        for r in grupo:
+            if "error" in r:
+                motivos[r["error"]] += 1
+                continue
+            for via in ("direct", "fallback"):
+                for campo in ("errors", "rejected"):
+                    motivos.update(r["trazas"][via][campo])
+        resumen["resolucion"][clave] = {
+            "n": len(grupo), "conBinario": sum(bool(r["sistemas"]) for r in grupo),
+            "porSistema": {so: sum(so in r["sistemas"] for r in grupo) for so in sistemas},
+            "medianaS": median(x["s"] for x in grupo), "incidencias": motivos,
+        }
+    intentos = []
+    for fuente, t in zip(fuentes, entrega["resultados"], strict=True):
+        x, = t["elementos"]
+        exigir(all(x[k] == fuente[k] for k in ("appId", "slug", "sourceRef", "sistema")),
+               "Entrega ajena a la muestra")
+        if x["verificado"] or x["manual"]:
+            exigir("zip" in t and x["verificado"] != x["manual"] and t["zip"]["bytes"] > 0
+                   and len(t["zip"]["sha256"]) == 64, "Falta acreditar el ZIP")
+        if x["verificado"]:
+            exigir(x["estado"] == "COMPLETED" and x["bytes"] > 0 and len(x["sha256"]) == 64
+                   and (x["sistema"] != "linux" or x.get("receta")), "Binario sin verificar")
+        motivo = (t.get("errorVerificacion") or t.get("errorEntrega") or x.get("error") or t.get("error"))
+        estado = "binario" if x["verificado"] else "manual" if x["manual"] else "fallo"
+        intentos.append((fuente, estado, motivo, t.get("s", {}).get("total"), x.get("receta")))
+    for so in sistemas:
+        muestra = [i for i in intentos if i[0]["sistema"] == so]
+        exigir(len(muestra) == 9, "Tamaño por plataforma incorrecto")
+        por_via = {}
+        for clave in ["total", *sorted({i[0]["estrategia"] for i in muestra})]:
+            grupo = [i for i in muestra if clave in ("total", i[0]["estrategia"])]
+            por_via[clave] = {"n": len(grupo), "estados": Counter(i[1] for i in grupo),
+                              "motivos": Counter(i[2] for i in grupo if i[2]),
+                              "recetas": Counter(i[4] for i in grupo if i[4]),
+                              "segundosHastaZip": estadisticas([i[3] for i in grupo])}
+        resumen["entrega"][so] = por_via
+    return resumen
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--datos", type=Path, default=DATOS, help="Carpeta con los registros del ensayo")
     args = parser.parse_args()
-    print(json.dumps({"busqueda": busqueda(args.datos), "descargas": descargas(args.datos)},
+    comparar = plataformas if leer(args.datos / "consultas.json").get("bilingue") else descargas
+    print(json.dumps({"busqueda": busqueda(args.datos), "descargas": comparar(args.datos)},
                      ensure_ascii=False, indent=2, allow_nan=False))
