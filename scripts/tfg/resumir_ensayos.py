@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import median
 
 from ensayo_local import DATOS
-from medir_busqueda import MODOS
+from medir_busqueda import MODOS, validar_consultas
 from medir_descargas import FASES, filas_fuentes, ruta_lote
 
 
@@ -33,8 +33,13 @@ def busqueda(raiz: Path) -> dict:
     plan = leer(raiz / "consultas.json")
     datos = leer(raiz / "busqueda.json")
     consultas = {c["id"]: c for c in plan["consultas"]}
-    exigir(Counter(c["tipo"] for c in consultas.values()) == {"nombre": 10, "tarea": 10,
-           "sinónimos": 10} and len(plan["consultas"]) == 30, "Muestra de consultas incorrecta")
+    validar_consultas(plan)
+    tipos = {"nombre": 10, "tarea": 10, "sinónimos": 10}
+    if plan.get("bilingue"):
+        tipos.update({"tarea": 20, "ambigua": 4, "sin_respuesta": 6})
+        exigir(Counter(c["idioma"] for c in consultas.values() if c["tipo"] == "tarea")
+               == {"es": 10, "en": 10}, "Faltan tareas en español o inglés")
+    exigir(Counter(c["tipo"] for c in consultas.values()) == tipos, "Muestra de consultas incorrecta")
     exigir(plan["revision"] == datos["revision"] and plan["filtros"] == datos["filtros"]
            and plan["fijadoUTC"] < datos["inicioUTC"] and datos["antes"] == datos["despues"],
            "Cambió la revisión, el protocolo, el catálogo o el índice")
@@ -45,7 +50,7 @@ def busqueda(raiz: Path) -> dict:
 
     filas = datos["resultados"]
     claves = {(x["id"], x["solicitado"]) for x in filas}
-    exigir(len(filas) == 60 and claves == {(i, m) for i in consultas for m in MODOS},
+    exigir(len(filas) == 2 * len(consultas) and claves == {(i, m) for i in consultas for m in MODOS},
            "Se necesitan dos respuestas por consulta")
     for x in filas:
         if "error" in x:
@@ -62,8 +67,16 @@ def busqueda(raiz: Path) -> dict:
         exigir(puesto == x["posicion"], "Primera posición incorrecta en " + x["id"])
 
     resumen = {}
-    for tipo in ("nombre", "tarea", "sinónimos", "total"):
-        grupo = [x for x in filas if tipo == "total" or consultas[x["id"]]["tipo"] == tipo]
+    grupos = list(tipos) + ["total"]
+    if plan.get("bilingue"):
+        grupos.extend(["es", "en", "tarea_es", "tarea_en"])
+    for tipo in grupos:
+        grupo = []
+        for x in filas:
+            c = consultas[x["id"]]
+            if c["tipo"] == tipo or (c["tipo"] != "sin_respuesta" and tipo in
+                    ("total", c.get("idioma"), c["tipo"] + "_" + c.get("idioma", ""))):
+                grupo.append(x)
         aciertos = {}
         resultados = {}
         for modo in MODOS:
@@ -71,15 +84,26 @@ def busqueda(raiz: Path) -> dict:
             aciertos[modo] = {x["id"] for x in seleccion if x.get("posicion")}
             posiciones = [x["posicion"] for x in seleccion if x.get("posicion")]
             resultados[modo] = {
-                "aciertos": len(posiciones), "consultas": len(seleccion),
-                "medianaPrimerAcierto": median(posiciones) if posiciones else None,
-                "sinAcierto": [x["id"] for x in seleccion if not x.get("posicion")],
-                "sinResultados": [x["id"] for x in seleccion if x.get("total") == 0],
+                "consultas": len(seleccion),
+                "sinResultados": [x["id"] for x in seleccion if "error" not in x and x["total"] == 0],
                 "errores": [x["id"] for x in seleccion if "error" in x],
                 "respaldoLiteral": [x["id"] for x in seleccion if modo == "semantic"
                                     and x.get("aplicado") == "lexical"],
                 "medianaMs": estadisticas([x["ms"] for x in seleccion if "error" not in x])["mediana"],
             }
+            if tipo == "sin_respuesta":
+                resultados[modo]["falsosPositivos"] = [x["id"] for x in seleccion
+                                                      if "error" not in x and x["total"] > 0]
+                continue
+            resultados[modo].update(aciertos=len(posiciones),
+                                    medianaPrimerAcierto=median(posiciones) if posiciones else None,
+                                    sinAcierto=[x["id"] for x in seleccion if not x.get("posicion")])
+            if plan.get("bilingue"):
+                resultados[modo].update(top1=posiciones.count(1), top3=sum(p <= 3 for p in posiciones),
+                                        mrr5=sum(1 / p for p in posiciones) / len(seleccion))
+        if tipo == "sin_respuesta":
+            resumen[tipo] = resultados
+            continue
         literal, semantico = [aciertos[modo] for modo in MODOS]
         resultados["parejas"] = {
             "ambos": len(literal & semantico), "soloLiteral": len(literal - semantico),
