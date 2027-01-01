@@ -43,8 +43,8 @@ export function setBundleStar(id: string, starred: boolean): Promise<BundleStarS
   return requestJson<BundleStarState>(`/api/v1/bundles/${encodeURIComponent(id)}/star`, { method: starred ? 'PUT' : 'DELETE' });
 }
 
-export function fetchBundle(slug: string): Promise<BundleDetails> {
-  return requestJson<BundleDetails>(`/api/v1/bundles/${encodeURIComponent(slug)}`);
+export function fetchBundle(id: string): Promise<BundleDetails> {
+  return requestJson<BundleDetails>(`/api/v1/bundles/${encodeURIComponent(id)}`);
 }
 
 export function createAdminBundle(payload: Record<string, unknown>): Promise<BundleDetails> {

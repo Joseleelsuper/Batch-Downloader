@@ -69,10 +69,10 @@ public class BundleRepository {
     }
 
     /**
-     * Carga el detalle por UUID o slug y aplica la misma regla de visibilidad utilizada al
+     * Carga el detalle por UUID y aplica la misma regla de visibilidad utilizada al
      * descargar.
      *
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @param viewerId UUID de quien consulta, o null para visitantes anónimos.
      * @param administrator Permite al administrador consultar bundles de cualquier visibilidad.
      * @return detalle accesible.
@@ -88,9 +88,9 @@ public class BundleRepository {
      * Carga un detalle sin comprobar identidad; solo debe usarse desde una operación que ya
      * autorizó el recurso.
      *
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @return detalle del bundle existente.
-     * @throws es.ubu.batchdownloader.common.NotFoundException si no existe el UUID o slug.
+     * @throws es.ubu.batchdownloader.common.NotFoundException si no existe el UUID.
      * @see es.ubu.batchdownloader.bundle.BundleReadRepository
      */
     public BundleDetails detailsInternal(String publicId) {
@@ -101,7 +101,7 @@ public class BundleRepository {
      * Consulta solo acceso e identidades de aplicaciones activas y conserva su orden; materializa
      * como máximo 101 para detectar exceso.
      *
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @param viewerId UUID de quien consulta, o null para visitantes anónimos.
      * @param administrator Permite al administrador consultar bundles de cualquier visibilidad.
      * @return hasta cien UUID de aplicaciones.
@@ -119,8 +119,7 @@ public class BundleRepository {
     /**
      * Proyecta las plataformas con al menos un instalador seleccionable del bundle.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @return plataformas en orden windows, linux, macos.
      * @see es.ubu.batchdownloader.bundle.BundleReadRepository
      */
@@ -148,7 +147,7 @@ public class BundleRepository {
      * Conserva el slug anterior cuando no se indica otro y reemplaza metadatos, etiquetas e items
      * incrementando la versión.
      *
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @param request Datos validados del bundle y su selección; las escrituras personales incluyen
      *     control de versión.
      * @return detalle guardado.
@@ -162,9 +161,9 @@ public class BundleRepository {
     }
 
     /**
-     * Resuelve el UUID o slug y elimina el bundle dentro de una transacción.
+     * Resuelve el UUID y elimina el bundle dentro de una transacción.
      *
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @see es.ubu.batchdownloader.bundle.BundleWriteRepository
      */
     public void delete(String publicId) {

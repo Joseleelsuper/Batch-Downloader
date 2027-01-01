@@ -1,9 +1,11 @@
 package es.ubu.batchdownloader.downloads.application;
 
+import es.ubu.batchdownloader.bundle.BundleValues;
 import es.ubu.batchdownloader.common.BadRequestException;
 import es.ubu.batchdownloader.common.ConflictException;
 import es.ubu.batchdownloader.common.NotFoundException;
 import es.ubu.batchdownloader.common.ServiceUnavailableException;
+import es.ubu.batchdownloader.common.UuidBytes;
 import es.ubu.batchdownloader.downloads.application.port.DownloadEventPublisher;
 import es.ubu.batchdownloader.downloads.application.port.DownloadJobStore;
 import es.ubu.batchdownloader.downloads.domain.DownloadJob;
@@ -216,12 +218,9 @@ public class DownloadStorageCoordinator {
 
     /** Conserva el UUID de origen sin enviar datos adicionales al worker. Participa en la admisión. */
     public void attributeBundle(UUID jobId, String publicId) {
-        byte[] id = null;
-        try { id = es.ubu.batchdownloader.common.UuidBytes.fromUuid(UUID.fromString(publicId)); }
-        catch (IllegalArgumentException ignored) { /* Los slugs también son identificadores válidos. */ }
-        jdbc.update("UPDATE download_job_receipts r JOIN bundles b ON b.id=? OR b.slug=? "
+        jdbc.update("UPDATE download_job_receipts r JOIN bundles b ON b.id=? "
                         + "SET r.bundle_id=b.id WHERE r.job_id=?",
-                id, publicId, jobId.toString());
+                UuidBytes.fromUuid(BundleValues.requireId(publicId)), jobId.toString());
     }
 
     public void complete(UUID jobId, long bytes) {

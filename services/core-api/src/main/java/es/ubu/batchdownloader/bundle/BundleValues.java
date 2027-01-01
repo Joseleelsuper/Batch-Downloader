@@ -1,7 +1,8 @@
 package es.ubu.batchdownloader.bundle;
 
-import es.ubu.batchdownloader.common.UuidBytes;
+import es.ubu.batchdownloader.common.NotFoundException;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -12,7 +13,7 @@ import java.util.UUID;
  * @version 0.1.0
  * @category Bundles
  */
-final class BundleValues {
+public final class BundleValues {
     static final int MAX_BUNDLE_APPS = 100;
 
     /**
@@ -58,21 +59,20 @@ final class BundleValues {
         return slug.isBlank() ? "bundle-" + UUID.randomUUID() : slug;
     }
 
-    /**
-     * Interpreta un identificador textual como UUID binario para permitir búsquedas alternativas
-     * por slug.
-     *
-     * @param publicId UUID textual o slug del bundle solicitado.
-     * @return dieciséis bytes o null si falta o no es un UUID.
-     */
-    static byte[] uuidBytesOrNull(String publicId) {
+    /** Solo admite UUID completos, sin las formas abreviadas que acepta UUID.fromString. */
+    public static Optional<UUID> parseId(String publicId) {
+        if (publicId == null || publicId.length() != 36) return Optional.empty();
         try {
-            return publicId == null || publicId.isBlank()
-                    ? null
-                    : UuidBytes.fromUuid(UUID.fromString(publicId));
+            UUID id = UUID.fromString(publicId);
+            return id.toString().equalsIgnoreCase(publicId) ? Optional.of(id) : Optional.empty();
         } catch (IllegalArgumentException exception) {
-            return null;
+            return Optional.empty();
         }
+    }
+
+    /** Un identificador inválido recibe el mismo 404 que un bundle inexistente. */
+    public static UUID requireId(String publicId) {
+        return parseId(publicId).orElseThrow(() -> new NotFoundException("bundle_not_found", "El bundle no existe."));
     }
 
     /**

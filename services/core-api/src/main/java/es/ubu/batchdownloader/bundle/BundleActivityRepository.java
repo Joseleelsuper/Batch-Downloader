@@ -46,15 +46,16 @@ public class BundleActivityRepository {
     /** Cuenta y bundle se bloquean en ese orden, compartido con el borrado de cuenta. */
     @Transactional
     public BundleStarState setStar(String publicId, UUID userId, boolean starred) {
+        UUID bundleId = BundleValues.requireId(publicId);
         List<Boolean> enabled = jdbc.query("SELECT enabled FROM core_users WHERE id = ? FOR UPDATE",
                 (rs, n) -> rs.getBoolean(1), userId.toString());
         if (enabled.isEmpty() || !enabled.getFirst()) {
             throw new UnauthorizedException("unauthorized", "La sesión ya no es válida.");
         }
         List<UUID> ids = jdbc.query("""
-                SELECT id FROM bundles WHERE (id = ? OR slug = ?)
+                SELECT id FROM bundles WHERE id = ?
                     AND visibility IN ('public', 'official') LIMIT 1 FOR UPDATE
-                """, (rs, n) -> UuidBytes.toUuid(rs.getBytes(1)), BundleValues.uuidBytesOrNull(publicId), publicId);
+                """, (rs, n) -> UuidBytes.toUuid(rs.getBytes(1)), UuidBytes.fromUuid(bundleId));
         if (ids.isEmpty()) throw new NotFoundException("bundle_not_found", "El bundle no existe.");
         UUID id = ids.getFirst();
         if (starred) {

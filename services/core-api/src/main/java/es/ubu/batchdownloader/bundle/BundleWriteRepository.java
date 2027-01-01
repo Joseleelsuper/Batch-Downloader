@@ -91,14 +91,14 @@ public class BundleWriteRepository {
                 now);
         replaceTags(id, request.tags());
         replaceItems(id, request.appIds());
-        return reads.detailsInternal(slug);
+        return reads.detailsInternal(id.toString());
     }
 
     /**
      * Conserva el slug anterior cuando no se indica otro y reemplaza metadatos, etiquetas e items
      * incrementando la versión.
      *
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @param request Datos validados del bundle y su selección; las escrituras personales incluyen
      *     control de versión.
      * @return detalle guardado.
@@ -108,7 +108,7 @@ public class BundleWriteRepository {
      */
     @Transactional
     public BundleDetails update(String publicId, UpsertBundleRequest request) {
-        UUID id = idByPublicId(publicId);
+        UUID id = BundleValues.requireId(publicId);
         String currentSlug = slugById(id);
         String nextSlug = BundleValues.normalizeSlug(
                 request.slug() == null || request.slug().isBlank() ? currentSlug : request.slug());
@@ -130,26 +130,27 @@ public class BundleWriteRepository {
                 UuidBytes.fromUuid(id));
         replaceTags(id, request.tags());
         replaceItems(id, request.appIds());
-        return reads.detailsInternal(nextSlug);
+        return reads.detailsInternal(id.toString());
     }
 
     /**
-     * Resuelve el UUID o slug y elimina el bundle dentro de una transacción.
+     * Resuelve el UUID y elimina el bundle dentro de una transacción.
      *
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      */
     @Transactional
     public void delete(String publicId) {
-        UUID id = idByPublicId(publicId);
-        jdbc.update("DELETE FROM bundles WHERE id = ?", UuidBytes.fromUuid(id));
+        UUID id = BundleValues.requireId(publicId);
+        if (jdbc.update("DELETE FROM bundles WHERE id = ?", UuidBytes.fromUuid(id)) == 0) {
+            throw new NotFoundException("bundle_not_found", "El bundle no existe.");
+        }
     }
 
     /**
      * Elimina las etiquetas anteriores e inserta las recibidas no nulas ni blancas, deduplicadas
      * antes de recortar y normalizar.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @param tags Etiquetas visibles del bundle, normalizadas para comparar y guardar según su
      *     flujo.
      */
@@ -176,8 +177,7 @@ public class BundleWriteRepository {
      * Resuelve hasta cien aplicaciones antes de borrar las anteriores, inserta su orden y actualiza
      * app_count en la misma transacción.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @param appIds Identificadores o slugs de aplicaciones en el orden solicitado; se admite un
      *     máximo de cien.
      */
@@ -215,51 +215,22 @@ public class BundleWriteRepository {
     }
 
     /**
-     * Resuelve UUID o slug a la identidad binaria del bundle antes de escribir.
-     *
-     * @param publicId UUID textual o slug del bundle solicitado.
-     * @return UUID existente.
-     * @throws es.ubu.batchdownloader.common.NotFoundException si no se encuentra el identificador.
-     */
-    private UUID idByPublicId(String publicId) {
-        List<UUID> ids = jdbc.query(
-                """
-                SELECT id FROM bundles
-                WHERE (? IS NOT NULL AND id = ?) OR slug = ?
-                LIMIT 1
-                """,
-                (rs, rowNum) -> UuidBytes.toUuid(rs.getBytes("id")),
-                BundleValues.uuidBytesOrNull(publicId),
-                BundleValues.uuidBytesOrNull(publicId),
-                publicId);
-        if (ids.isEmpty()) {
-            throw new NotFoundException("bundle_not_found", "El bundle no existe.");
-        }
-        return ids.get(0);
-    }
-
-    /**
      * Consulta el slug actual del UUID para conservarlo o comprobar su cambio.
      *
      * @param id UUID estable del bundle.
      * @return slug guardado.
-     * @throws es.ubu.batchdownloader.common.NotFoundException si la consulta devuelve un slug nulo.
+     * @throws es.ubu.batchdownloader.common.NotFoundException si no existe el bundle.
      */
     private String slugById(UUID id) {
-        String slug = jdbc.queryForObject(
-                "SELECT slug FROM bundles WHERE id = ?",
-                String.class,
-                UuidBytes.fromUuid(id));
-        if (slug == null) {
-            throw new NotFoundException("bundle_not_found", "El bundle no existe.");
-        }
-        return slug;
+        return jdbc.query("SELECT slug FROM bundles WHERE id = ?",
+                (rs, rowNum) -> rs.getString("slug"), UuidBytes.fromUuid(id)).stream().findFirst()
+                .orElseThrow(() -> new NotFoundException("bundle_not_found", "El bundle no existe."));
     }
 
     /**
      * Comprueba si un slug está ocupado por cualquier bundle.
      *
-     * @param slug Identificador legible del bundle dentro de las rutas públicas.
+     * @param slug Alias legible del bundle, independiente de su UUID.
      * @return true si existe al menos una coincidencia.
      */
     private boolean existsSlug(String slug) {

@@ -47,9 +47,11 @@ class BundleStarSecurityTest {
     @MockitoBean CurrentAccount accounts;
     @MockitoBean UserAccountStore users;
 
+    private static final String STAR_PATH = "/api/v1/bundles/" + UUID.randomUUID() + "/star";
+
     @Test void anonymousCannotVoteEvenWithValidCsrf() throws Exception {
-        mvc.perform(put("/api/v1/bundles/example/star").with(csrf())).andExpect(status().isUnauthorized());
-        mvc.perform(delete("/api/v1/bundles/example/star").with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(put(STAR_PATH).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(delete(STAR_PATH).with(csrf())).andExpect(status().isUnauthorized());
     }
 
     @Test void bothAccountRolesNeedCsrfAndCanAddAndRemoveTheirOwnStar() throws Exception {
@@ -65,11 +67,11 @@ class BundleStarSecurityTest {
         for (UserRole role : UserRole.values()) {
             var principal = new AccountPrincipal(id,"account",role,1);
             var token = new UsernamePasswordAuthenticationToken(principal,null,principal.getAuthorities());
-            mvc.perform(put("/api/v1/bundles/example/star").with(authentication(token))).andExpect(status().isForbidden());
-            mvc.perform(delete("/api/v1/bundles/example/star").with(authentication(token))).andExpect(status().isForbidden());
-            mvc.perform(put("/api/v1/bundles/example/star").with(authentication(token)).with(csrf()))
+            mvc.perform(put(STAR_PATH).with(authentication(token))).andExpect(status().isForbidden());
+            mvc.perform(delete(STAR_PATH).with(authentication(token))).andExpect(status().isForbidden());
+            mvc.perform(put(STAR_PATH).with(authentication(token)).with(csrf()))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.starCount").value(1));
-            mvc.perform(delete("/api/v1/bundles/example/star").with(authentication(token)).with(csrf())).andExpect(status().isOk());
+            mvc.perform(delete(STAR_PATH).with(authentication(token)).with(csrf())).andExpect(status().isOk());
         }
     }
 

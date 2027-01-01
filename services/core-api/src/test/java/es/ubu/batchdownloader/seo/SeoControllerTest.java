@@ -240,7 +240,10 @@ class SeoControllerTest {
 
     @Test
     void publicationChangesImmediatelyRemoveMetadataImagesAndSitemapWhileOwnerKeepsGenericShell() throws Exception {
-        String path = "/bundles/tools";
+        String path = "/bundles/" + BUNDLE_ID;
+        mvc.perform(get("/api/v1/seo/html").param("path", "/bundles/tools")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/seo/metadata").param("path", "/bundles/tools")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/seo/image").param("path", "/bundles/tools")).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/seo/metadata").param("path", path))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Herramientas de trabajo | Batch Downloader"));
         mvc.perform(get("/api/v1/seo/sitemap/bundles/1.xml")).andExpect(status().isOk())
@@ -255,6 +258,8 @@ class SeoControllerTest {
         mvc.perform(get("/api/v1/seo/image").param("path", path).principal(auth)).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/seo/sitemap/bundles/1.xml")).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/seo/html").param("path", path)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/seo/html").param("path", "/bundles/tools").principal(auth))
+                .andExpect(status().isNotFound());
         String ownerHtml = mvc.perform(get("/api/v1/seo/html").param("path", path).principal(auth))
                 .andExpect(status().isOk()).andExpect(header().string("X-Robots-Tag", "noindex, follow"))
                 .andExpect(header().string("Cache-Control", "no-store"))
@@ -306,7 +311,7 @@ class SeoControllerTest {
                 .andReturn().getResponse().getContentAsByteArray();
         byte[] home = mvc.perform(get("/api/v1/seo/image").param("path", "/"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
-        byte[] bundle = mvc.perform(get("/api/v1/seo/image").param("path", "/bundles/tools"))
+        byte[] bundle = mvc.perform(get("/api/v1/seo/image").param("path", "/bundles/" + BUNDLE_ID))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         byte[] privacy = mvc.perform(get("/api/v1/seo/image").param("path", "/privacy"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();

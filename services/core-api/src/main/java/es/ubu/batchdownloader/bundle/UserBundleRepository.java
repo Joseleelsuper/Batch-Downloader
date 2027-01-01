@@ -131,7 +131,7 @@ public class UserBundleRepository {
      *
      * @param ownerId UUID canónico de la cuenta propietaria; null para bundles sin propietario
      *     asignado.
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @return detalle personal.
      * @throws es.ubu.batchdownloader.common.NotFoundException si falta el bundle o pertenece a otra
      *     cuenta.
@@ -190,7 +190,7 @@ public class UserBundleRepository {
      *
      * @param ownerId UUID canónico de la cuenta propietaria; null para bundles sin propietario
      *     asignado.
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @param request Datos validados del bundle y su selección; las escrituras personales incluyen
      *     control de versión.
      * @return detalle con versión incrementada.
@@ -243,7 +243,7 @@ public class UserBundleRepository {
      *
      * @param ownerId UUID canónico de la cuenta propietaria; null para bundles sin propietario
      *     asignado.
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      */
     @Transactional
     public void delete(UUID ownerId, String publicId) {
@@ -271,24 +271,24 @@ public class UserBundleRepository {
     }
 
     /**
-     * Consulta el UUID o slug dentro de los bundles user del propietario, ocultando los ajenos como
+     * Consulta el UUID dentro de los bundles user del propietario, ocultando los ajenos como
      * ausentes.
      *
      * @param ownerId UUID canónico de la cuenta propietaria; null para bundles sin propietario
      *     asignado.
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @return fila personal con su versión.
      * @throws es.ubu.batchdownloader.common.NotFoundException si no existe un bundle propio
      *     coincidente.
      */
     private OwnBundleRow requireOwned(UUID ownerId, String publicId) {
-        byte[] binaryId = uuidBytesOrNull(publicId);
+        byte[] binaryId = UuidBytes.fromUuid(BundleValues.requireId(publicId));
         List<OwnBundleRow> rows = jdbc.query(
                 """
                 SELECT id, slug, name, description, visibility, app_count, updated_at, version
                 FROM bundles
                 WHERE owner_id = ? AND type = 'user'
-                  AND ((? IS NOT NULL AND id = ?) OR slug = ?)
+                  AND id = ?
                 LIMIT 1
                 """,
                 (rs, rowNum) -> new OwnBundleRow(
@@ -296,7 +296,7 @@ public class UserBundleRepository {
                         rs.getString("name"), rs.getString("description"),
                         rs.getString("visibility"), rs.getInt("app_count"),
                         rs.getTimestamp("updated_at").toLocalDateTime(), rs.getLong("version")),
-                ownerId.toString(), binaryId, binaryId, publicId);
+                ownerId.toString(), binaryId);
         if (rows.isEmpty()) throw notFound();
         return rows.getFirst();
     }
@@ -362,8 +362,7 @@ public class UserBundleRepository {
     /**
      * Inserta etiquetas ya validadas con su clave en minúsculas y una fecha compartida para el lote.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @param tags Etiquetas visibles del bundle, normalizadas para comparar y guardar según su
      *     flujo.
      */
@@ -380,8 +379,7 @@ public class UserBundleRepository {
     /**
      * Inserta los UUID ya resueltos con orden consecutivo desde cero y una fecha común.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @param appIds Identificadores o slugs de aplicaciones en el orden solicitado; se admite un
      *     máximo de cien.
      */
@@ -434,7 +432,7 @@ public class UserBundleRepository {
     /**
      * Comprueba si un slug está ocupado por cualquier bundle.
      *
-     * @param slug Identificador legible del bundle dentro de las rutas públicas.
+     * @param slug Alias legible del bundle, independiente de su UUID.
      * @return true si existe al menos una coincidencia.
      */
     private boolean existsSlug(String slug) {
@@ -480,21 +478,6 @@ public class UserBundleRepository {
     }
 
     /**
-     * Permite buscar por UUID binario cuando el identificador tiene ese formato y por slug en los
-     * demás casos.
-     *
-     * @param value Texto de entrada que se normaliza según el contrato de la operación.
-     * @return dieciséis bytes o null si falta o no es un UUID.
-     */
-    private byte[] uuidBytesOrNull(String value) {
-        try {
-            return value == null ? null : UuidBytes.fromUuid(UUID.fromString(value));
-        } catch (IllegalArgumentException exception) {
-            return null;
-        }
-    }
-
-    /**
      * Oculta de forma uniforme ausencia y falta de propiedad de un bundle personal.
      *
      * @return error bundle_not_found.
@@ -508,7 +491,7 @@ public class UserBundleRepository {
      * canónico.
      *
      * @param id UUID estable del bundle.
-     * @param slug Identificador legible del bundle dentro de las rutas públicas.
+     * @param slug Alias legible del bundle, independiente de su UUID.
      * @param name Nombre visible del conjunto de aplicaciones.
      * @param description Descripción opcional de la finalidad del bundle.
      * @param visibility Visibilidad public, private u official; las ediciones personales solo

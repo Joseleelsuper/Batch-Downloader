@@ -8,8 +8,9 @@ const app = {
   resolutionStatus: 'direct', validationStatus: 'valid', downloadable: true,
   updatedAt: '2026-10-01T00:00:00Z',
 };
+const ownBundleId = '00000000-0000-0000-0000-000000000002';
 const bundle = {
-  id: 'bundle-1', slug: 'example-bundle', name: 'Bundle de ejemplo', description: 'Aplicaciones de ejemplo',
+  id: '00000000-0000-0000-0000-000000000001', slug: 'example-bundle', name: 'Bundle de ejemplo', description: 'Aplicaciones de ejemplo',
   creatorUsername: 'person', type: 'official', visibility: 'public', starCount: 0,
   appCount: 1, tags: [], operatingSystems: ['windows', 'linux'], previewApps: [app], apps: [app],
   platformAvailability: [
@@ -61,7 +62,7 @@ async function mockApi(page, state) {
     else if (path === '/api/v1/apps') body = {
       data: [app], page: Number(url.searchParams.get('page') ?? 1), pageSize: 12, total: state.appTotal ?? 1,
     };
-    else if (path === '/api/v1/bundles/bundle-1') body = { ...bundle,
+    else if (path === `/api/v1/bundles/${bundle.id}`) body = { ...bundle,
       inactiveAppCount: state.role === 'ADMIN' ? state.inactiveBundleApps : 0 };
     else if (path === '/api/v1/bundles') body = {
       data: url.searchParams.get('type') === 'official' && !state.bundleDeleted ? [bundle] : [],
@@ -92,11 +93,11 @@ async function mockApi(page, state) {
       Object.assign(state.softwareRequests[0], request.postDataJSON());
       state.softwareRequests[0].version += 1;
       body = state.softwareRequests[0];
-    } else if (path === '/api/v1/admin/bundles/bundle-1' && request.method() === 'PATCH') {
+    } else if (path === `/api/v1/admin/bundles/${bundle.id}` && request.method() === 'PATCH') {
       state.bundleSaves += 1;
       state.inactiveBundleApps = 0;
       body = { ...bundle, inactiveAppCount: 0 };
-    } else if (path === '/api/v1/admin/bundles/bundle-1' && request.method() === 'DELETE') {
+    } else if (path === `/api/v1/admin/bundles/${bundle.id}` && request.method() === 'DELETE') {
       state.bundleDeleted = true;
       status = 204;
     } else if (path === '/api/v1/admin/bundles/custom-tags') body = [];
@@ -113,13 +114,13 @@ async function mockApi(page, state) {
     };
     else if (path === '/api/v1/users/me/bundles/custom-tags') body = [];
     else if (path === '/api/v1/users/me/bundles' && request.method() === 'POST') body = {
-      id: 'own-bundle-1', slug: 'my-bundle', name: 'My bundle', description: '',
+      id: ownBundleId, slug: 'my-bundle', name: 'My bundle', description: '',
       visibility: 'private', appCount: 1, tags: [], apps: [app], version: 0,
       updatedAt: '2026-10-01T00:00:00Z',
     };
     else if (path === '/api/v1/users/me/bundles') body = { data: [], page: 1, pageSize: 20, total: 0 };
-    else if (path === '/api/v1/users/me/bundles/own-bundle-1') body = {
-      id: 'own-bundle-1', slug: 'my-bundle', name: 'My bundle', description: '',
+    else if (path === `/api/v1/users/me/bundles/${ownBundleId}`) body = {
+      id: ownBundleId, slug: 'my-bundle', name: 'My bundle', description: '',
       visibility: 'private', appCount: 1, tags: [], apps: [app], version: 0,
       updatedAt: '2026-10-01T00:00:00Z',
     };
@@ -233,7 +234,7 @@ async function runViewport(browser, baseUrl, viewport) {
     await page.getByRole('progressbar', { name: 'Preparación del ZIP' }).waitFor();
     assert.equal(state.createdJobs, 1);
 
-    await page.goto(`${baseUrl}/bundles/bundle-1`);
+    await page.goto(`${baseUrl}/bundles/${bundle.id}`);
     const linux = page.getByRole('button', { name: 'Linux: 1 aplicación disponible' });
     await tabTo(page, linux);
     await page.keyboard.press('Enter');
@@ -308,7 +309,7 @@ async function runViewport(browser, baseUrl, viewport) {
     const save = page.getByRole('button', { name: 'Guardar' });
     await tabTo(page, save);
     await page.keyboard.press('Enter');
-    await page.waitForURL('**/dashboard/bundles/own-bundle-1/edit');
+    await page.waitForURL(`**/dashboard/bundles/${ownBundleId}/edit`);
 
     await page.goto(`${baseUrl}/dashboard/software-requests`);
     await tabTo(page, page.getByRole('textbox', { name: 'Nombre de la aplicación' }));

@@ -111,8 +111,7 @@ public class UserBundleController {
     /**
      * Consulta únicamente un bundle personal perteneciente al UUID de la sesión.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @param authentication Autenticación de Spring; el control de rutas exige el rol
      *     correspondiente.
      * @return detalle con versión para editar.
@@ -125,8 +124,7 @@ public class UserBundleController {
     /**
      * Guarda una edición del propietario solo si expectedVersion sigue vigente.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @param request Datos validados del bundle y su selección; las escrituras personales incluyen
      *     control de versión.
      * @param authentication Autenticación de Spring; el control de rutas exige el rol
@@ -144,8 +142,7 @@ public class UserBundleController {
     /**
      * Elimina el bundle personal solo si pertenece a la cuenta; devuelve 204 al completarse.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @param authentication Autenticación de Spring; el control de rutas exige el rol
      *     correspondiente.
      */

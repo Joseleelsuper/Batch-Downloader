@@ -199,12 +199,27 @@ def comprobar_fuentes(proyecto: str, lotes: list[list[dict]]) -> str:
     return hashlib.sha256(resultado.encode("utf-8")).hexdigest()
 
 
-def preparar(web: Servicio, lote: list[dict]) -> dict:
+def colecciones_ensayo(web: Servicio) -> dict[str, str]:
+    """Localiza las colecciones oficiales de la muestra y conserva sus UUID para toda la ronda."""
+    ids = {}
+    pagina = 1
+    while True:
+        resultado = web.leer(f"/api/v1/bundles?type=official&pageSize=60&page={pagina}")
+        ids.update({b["slug"]: str(UUID(b["id"])) for b in resultado["data"]})
+        if pagina * resultado["pageSize"] >= resultado["total"]:
+            return ids
+        pagina += 1
+
+
+def preparar(web: Servicio, lote: list[dict], colecciones: dict[str, str]) -> dict:
     codigo = f"tfg-windows-{len(lote)}"
-    apps = web.leer("/api/v1/bundles/" + codigo)["apps"]
+    if codigo not in colecciones:
+        raise SystemExit(f"Falta la colección oficial {codigo} en la copia de prueba.")
+    bundle_id = colecciones[codigo]
+    apps = web.leer("/api/v1/bundles/" + bundle_id)["apps"]
     if sorted(x["id"] for x in apps) != sorted(x["appId"] for x in lote):
         raise SystemExit(f"La colección {codigo} no coincide con la muestra.")
-    return {"bundleId": codigo, "operatingSystems": ["windows"],
+    return {"bundleId": bundle_id, "operatingSystems": ["windows"],
             "sourceSelections": {x["appId"]: x["sourceRef"] for x in lote}}
 
 
@@ -329,7 +344,8 @@ def main():
     web = Servicio(args.proyecto)
     worker = Servicio(args.proyecto, "download-worker", 8080)
     huella = comprobar_fuentes(args.proyecto, lotes)
-    peticiones = [preparar(web, g) for g in lotes]
+    colecciones = colecciones_ensayo(web)
+    peticiones = [preparar(web, g, colecciones) for g in lotes]
     web.csrf = web.leer("/api/v1/auth/csrf")["token"]
     for lote, peticion, destino in zip(lotes, peticiones, destinos):
         print(f"Ronda {args.ronda}, lote de {len(lote)}", flush=True)

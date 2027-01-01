@@ -76,29 +76,27 @@ public class SeoRepository {
                 """ + match + " ORDER BY a.download_count DESC, a.normalized_name, a.id LIMIT 12", key);
     }
 
-    public Optional<Page> bundle(String identifier) {
-        byte[] id = uuid(identifier);
+    public Optional<Page> bundle(UUID id) {
         return jdbc.query("""
                 SELECT id, name, description FROM bundles
                 WHERE visibility IN ('public', 'official')
-                  AND ((? IS NOT NULL AND id = ?) OR slug = ?)
+                  AND id = ?
                 LIMIT 1
                 """, (rs, row) -> new Page(UuidBytes.toUuid(rs.getBytes("id")),
                         rs.getString("name"), rs.getString("description"), null),
-                id, id, identifier).stream().findFirst();
+                UuidBytes.fromUuid(id)).stream().findFirst();
     }
 
     /** Autoriza solo el shell genérico, sin leer nombre, descripción ni contenido privado. */
-    public boolean privateBundleAccessible(String identifier, UUID viewerId, boolean administrator) {
-        byte[] id = uuid(identifier);
+    public boolean privateBundleAccessible(UUID id, UUID viewerId, boolean administrator) {
         return !jdbc.query("""
                 SELECT id FROM bundles
                 WHERE visibility = 'private'
-                  AND ((? IS NOT NULL AND id = ?) OR slug = ?)
+                  AND id = ?
                   AND (? = TRUE OR owner_id = ?)
                 LIMIT 1
                 """, (rs, row) -> rs.getBytes("id"),
-                id, id, identifier, administrator, viewerId.toString()).isEmpty();
+                UuidBytes.fromUuid(id), administrator, viewerId.toString()).isEmpty();
     }
 
     public long sitemapCount(String group) {

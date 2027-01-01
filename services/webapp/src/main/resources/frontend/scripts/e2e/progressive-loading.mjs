@@ -15,8 +15,9 @@ const app = {
   tags: [], operatingSystems: ['windows'], downloadable: true, resolutionStatus: 'direct',
   validationStatus: 'valid', sourceLabel: 'Official', updatedAt: '2026-11-01T00:00:00Z',
 };
+const ownBundleId = '00000000-0000-0000-0000-000000000002';
 const bundle = {
-  id: 'bundle-1', slug: 'example', name: 'Pack disponible', description: 'Aplicaciones de ejemplo',
+  id: '00000000-0000-0000-0000-000000000001', slug: 'example', name: 'Pack disponible', description: 'Aplicaciones de ejemplo',
   creatorUsername: 'person', type: 'official', visibility: 'official', starCount: 0,
   appCount: 1, tags: [], operatingSystems: ['windows'], previewApps: [app], apps: [app],
   platformAvailability: [{ operatingSystem: 'windows', downloadableAppCount: 1, previewApps: [app] }],
@@ -54,7 +55,7 @@ async function mockApi(page, state = {}) {
     else if (path === '/api/v1/apps/app-1') body = { ...app, longDescription: 'Detalle de ejemplo', downloadOptions: [], notes: '' };
     else if (path === '/api/v1/bundles') body = { data: [bundle], total: 1, page: 1, pageSize: 3 };
     else if (path === '/api/v1/bundles/facets') body = { tags: [], creators: [] };
-    else if (path === '/api/v1/bundles/bundle-1') body = bundle;
+    else if (path === `/api/v1/bundles/${bundle.id}`) body = bundle;
     else if (path === '/api/v1/admin/scraper/current') body = run;
     else if (path === '/api/v1/admin/scraper/logs' && state.failLogs) { status = 503; state.failLogs = false; }
     else if (path.startsWith('/api/v1/admin/scraper/')) body = [];
@@ -63,7 +64,7 @@ async function mockApi(page, state = {}) {
       recentDownloads: [], recentBundles: [],
     };
     else if (path === '/api/v1/users/me/bundles') body = { data: [], total: 0, page: 1, pageSize: 20 };
-    else if (path === '/api/v1/users/me/bundles/own-1') body = { ...bundle, id: 'own-1', version: 1, visibility: 'private' };
+    else if (path === `/api/v1/users/me/bundles/${ownBundleId}`) body = { ...bundle, id: ownBundleId, version: 1, visibility: 'private' };
     else if (path === '/api/v1/admin/apps') body = { data: [], total: 0, page: 1, pageSize: 12 };
     else if (path === '/api/v1/admin/audit') body = [];
     else if (path === '/api/v1/admin/semantic/overview') body = {
@@ -175,7 +176,7 @@ async function checkRoutes(browser, base) {
   for (const [path, selector] of [
     ['/catalog', '.catalog-panel'], ['/catalog/bundles', '.bundle-catalog-grid'],
     ['/catalog/tags', '.facet-header'], ['/catalog/bundles/creators', '.facet-header'],
-    ['/bundles/bundle-1', '.bundle-detail-header'], ['/admin', '.metric-grid'],
+    [`/bundles/${bundle.id}`, '.bundle-detail-header'], ['/admin', '.metric-grid'],
     ['/admin/apps', '.admin-apps-master'], ['/admin/bundles', '.bundle-admin-editor'],
     ['/admin/audit', '.admin-table-card'], ['/admin/semantic', '.semantic-admin-grid'],
   ]) {
@@ -186,7 +187,7 @@ async function checkRoutes(browser, base) {
   await admin.context().close();
   const account = await createPage(browser, { width: 390, height: 844 }, { role: 'USER' });
   account.on('pageerror', (error) => errors.push(error.message));
-  for (const path of ['/dashboard/bundles', '/profile', '/dashboard/bundles/new', '/dashboard/bundles/own-1/edit']) {
+  for (const path of ['/dashboard/bundles', '/profile', '/dashboard/bundles/new', `/dashboard/bundles/${ownBundleId}/edit`]) {
     await account.goto(`${base}${path}`);
     await account.locator('.account-page').waitFor();
     if (path.includes('/bundles/') && path !== '/dashboard/bundles') {

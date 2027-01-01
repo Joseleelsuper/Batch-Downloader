@@ -53,12 +53,12 @@ class BundleControllerRoutingTest {
                 .andExpect(status().isNotFound());
     }
 
-    @Test void facetEndpointDoesNotShadowAnExistingBundleSlug() throws Exception {
+    @Test void servesBundleByUuidAndKeepsCatalogFacetsSeparate() throws Exception {
         String id="00000000-0000-0000-0000-000000000001";
-        when(bundles.details("facets",null,false)).thenReturn(new BundleDtos.BundleDetails(id,"facets","Facets",null,
+        when(bundles.details(id,null,false)).thenReturn(new BundleDtos.BundleDetails(id,"facets","Facets",null,
                 "user","public",0,0,List.of(),List.of(),List.of(),List.of(),java.time.LocalDateTime.of(2026,10,27,0,0)));
         when(catalog.facets(any())).thenReturn(new BundleDtos.BundleFacets(List.of(),List.of()));
-        mvc.perform(get("/api/v1/bundles/facets")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("facets"));
+        mvc.perform(get("/api/v1/bundles/{bundleId}", id)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
         mvc.perform(get("/api/v1/bundles/catalog/facets")).andExpect(status().isOk()).andExpect(jsonPath("$.tags").isEmpty());
     }
 
