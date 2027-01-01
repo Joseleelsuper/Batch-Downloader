@@ -42,7 +42,7 @@ public class BundleDtos {
      * Entrega metadatos, etiquetas y muestras de un bundle para listas públicas o administrativas.
      *
      * @param id UUID estable del bundle.
-     * @param slug Identificador legible del bundle dentro de las rutas públicas.
+     * @param slug Alias legible del bundle, independiente de su UUID.
      * @param name Nombre visible del conjunto de aplicaciones.
      * @param description Descripción opcional de la finalidad del bundle.
      * @param creatorUsername Nombre público actual de la cuenta creadora, o null si no existe.
@@ -105,7 +105,7 @@ public class BundleDtos {
      * plataforma.
      *
      * @param id UUID estable del bundle.
-     * @param slug Identificador legible del bundle dentro de las rutas públicas.
+     * @param slug Alias legible del bundle, independiente de su UUID.
      * @param name Nombre visible del conjunto de aplicaciones.
      * @param description Descripción opcional de la finalidad del bundle.
      * @param type Tipo de bundle; null o blanco no filtra. La consulta pública trata community como
@@ -202,7 +202,7 @@ public class BundleDtos {
      *
      * @param name Nombre visible del conjunto de aplicaciones.
      * @param description Descripción opcional de la finalidad del bundle.
-     * @param slug Identificador legible del bundle dentro de las rutas públicas.
+     * @param slug Alias legible del bundle, independiente de su UUID.
      * @param type Tipo de bundle; null o blanco no filtra. La consulta pública trata community como
      *     community o user.
      * @param visibility Visibilidad public, private u official; las ediciones personales solo
@@ -230,7 +230,7 @@ public class BundleDtos {
      * concurrente.
      *
      * @param id UUID estable del bundle.
-     * @param slug Identificador legible del bundle dentro de las rutas públicas.
+     * @param slug Alias legible del bundle, independiente de su UUID.
      * @param name Nombre visible del conjunto de aplicaciones.
      * @param description Descripción opcional de la finalidad del bundle.
      * @param visibility Visibilidad public, private u official; las ediciones personales solo
@@ -261,7 +261,7 @@ public class BundleDtos {
      * Entrega al propietario metadatos, aplicaciones activas y versión de edición de su bundle.
      *
      * @param id UUID estable del bundle.
-     * @param slug Identificador legible del bundle dentro de las rutas públicas.
+     * @param slug Alias legible del bundle, independiente de su UUID.
      * @param name Nombre visible del conjunto de aplicaciones.
      * @param description Descripción opcional de la finalidad del bundle.
      * @param visibility Visibilidad public, private u official; las ediciones personales solo
@@ -320,7 +320,7 @@ public class BundleDtos {
      *
      * @param name Nombre visible del conjunto de aplicaciones.
      * @param description Descripción opcional de la finalidad del bundle.
-     * @param slug Identificador legible del bundle dentro de las rutas públicas.
+     * @param slug Alias legible del bundle, independiente de su UUID.
      * @param tags Etiquetas visibles del bundle, normalizadas para comparar y guardar según su
      *     flujo.
      * @param appIds Identificadores o slugs de aplicaciones en el orden solicitado; se admite un
@@ -342,7 +342,7 @@ public class BundleDtos {
      *
      * @param name Nombre visible del conjunto de aplicaciones.
      * @param description Descripción opcional de la finalidad del bundle.
-     * @param slug Identificador legible del bundle dentro de las rutas públicas.
+     * @param slug Alias legible del bundle, independiente de su UUID.
      * @param visibility Visibilidad public, private u official; las ediciones personales solo
      *     admiten public o private.
      * @param tags Etiquetas visibles del bundle, normalizadas para comparar y guardar según su

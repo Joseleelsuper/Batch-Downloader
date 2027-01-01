@@ -22,8 +22,8 @@ const AppDetailsPanel = lazyNamed(() => import('../../components/AppDetailsPanel
 export function BundleDetailPage() {
   const { account } = useAuth();
   const t = useTranslation();
-  const { slug } = useParams();
-  const resource = useAsyncResource(() => fetchBundle(slug!), { scope: `${slug}:${account?.id ?? 'anonymous'}` });
+  const { id } = useParams();
+  const resource = useAsyncResource(() => fetchBundle(id!), { scope: `${id}:${account?.id ?? 'anonymous'}` });
   const bundle = resource.data;
   const [expandedAppId, setExpandedAppId] = useState<string | null>(null);
   const [details, setDetails] = useState<AppDetails | null>(null);
@@ -38,7 +38,7 @@ export function BundleDetailPage() {
     setExpandedAppId(null);
     setSourcesBySystem({});
     setSelectionLocked(false);
-  }, [slug]);
+  }, [id]);
 
   useEffect(() => {
     if (!expandedAppId) return;
@@ -62,7 +62,7 @@ export function BundleDetailPage() {
     : bundle.operatingSystems;
   const selectedSystem = operatingSystem && availableSystems.includes(operatingSystem)
     ? operatingSystem : availableSystems[0] ?? null;
-  const customizePath = `/bundles/${encodeURIComponent(bundle.slug)}/customize`;
+  const customizePath = `/bundles/${encodeURIComponent(bundle.id)}/customize`;
   const selectedSources = selectedSystem ? sourcesBySystem[selectedSystem] ?? {} : {};
 
   function selectSource(appId: string, sourceRef: string | null) {

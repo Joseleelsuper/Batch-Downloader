@@ -20,20 +20,20 @@ const BundleAppPicker = lazyNamed(() => import('../../components/BundleAppPicker
 export function BundleDraftPage() {
   const t = useTranslation();
   const { account } = useAuth();
-  const { slug } = useParams();
+  const { id } = useParams();
   const { operatingSystem, setOperatingSystem, params } = useBundlePlatform();
   const navigate = useNavigate();
-  const scope = `${slug ?? ''}:${params.has('clone')}:${account?.id ?? 'anonymous'}`;
+  const scope = `${id ?? ''}:${params.has('clone')}:${account?.id ?? 'anonymous'}`;
   const [edited, setEdited] = useState<{ scope: string; apps: CatalogApp[]; name: string }>();
   const [locked, setLocked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const resource = useAsyncResource(async () => {
-    const bundle = await fetchBundle(slug!);
+    const bundle = await fetchBundle(id!);
     if (params.has('clone') && bundle.visibility === 'private') throw new Error('bundle_not_public');
     return { apps: bundle.apps, sourceName: bundle.name, name: t('bundle.draft.copyName', { name: bundle.name }).slice(0, 160),
       description: bundle.description ?? '', tags: bundle.tags, canSave: bundle.visibility !== 'private' };
-  }, { scope, enabled: Boolean(slug) });
+  }, { scope, enabled: Boolean(id) });
   const draft = resource.data;
   const current = edited?.scope === scope ? edited : undefined;
   const apps = current?.apps ?? draft?.apps ?? [];
@@ -62,7 +62,7 @@ export function BundleDraftPage() {
   }
 
   return <main className="content-page bundle-draft-page">
-    <Link className="bundle-back-link" to={`/bundles/${encodeURIComponent(slug!)}${selectedSystem ? `?os=${selectedSystem}` : ''}`}>
+    <Link className="bundle-back-link" to={`/bundles/${encodeURIComponent(id!)}${selectedSystem ? `?os=${selectedSystem}` : ''}`}>
       <ArrowLeft size={17} aria-hidden="true" />{draft?.sourceName ?? t('bundle.draft.back')}
     </Link>
     <header className="bundle-detail-header">
@@ -72,7 +72,7 @@ export function BundleDraftPage() {
         <p>{t('bundle.draft.temporary')}</p>
       </div>
       {draft ? <div className="bundle-download-panel">
-        <BundleDownloadButton key={scope} bundleId="draft" bundleName={name} appCount={apps.length}
+        <BundleDownloadButton key={scope} bundleId={id!} bundleName={name} appCount={apps.length}
           appIds={apps.map((app) => app.id)} operatingSystems={systems}
           selectedOperatingSystem={selectedSystem} onOperatingSystemChange={setOperatingSystem}
           platformAvailability={availability} onSelectionLockedChange={setLocked} />

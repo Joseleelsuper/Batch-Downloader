@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import es.ubu.batchdownloader.common.NotFoundException;
 import es.ubu.batchdownloader.downloads.application.DownloadRequestOwner.RequestOwner;
 import es.ubu.batchdownloader.downloads.application.port.*;
 import es.ubu.batchdownloader.downloads.domain.DownloadJob;
@@ -238,7 +239,9 @@ class DownloadStorageCoordinatorMySqlTest {
         UUID bundle = UUID.randomUUID();
         jdbc.update("INSERT INTO bundles(id,slug) VALUES(UUID_TO_BIN(?),?)", bundle.toString(), bundle.toString()+"-slug");
         UUID id = ready(1024);
-        coordinator.attributeBundle(id, bundle.toString()+"-slug");
+        assertThatThrownBy(() -> coordinator.attributeBundle(id, bundle.toString()+"-slug"))
+                .isInstanceOf(NotFoundException.class);
+        coordinator.attributeBundle(id, bundle.toString());
         start(id); coordinator.transferProgress(id,1024); finish(id);
         assertThatThrownBy(() -> coordinator.complete(id,1023)).hasMessageContaining("completo");
         assertThat(jdbc.queryForObject("SELECT download_count FROM bundles WHERE id=UUID_TO_BIN(?)", Long.class, bundle.toString())).isZero();

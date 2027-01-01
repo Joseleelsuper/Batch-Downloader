@@ -40,7 +40,7 @@ class BundleCatalogMySqlTest {
         tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
         for (String table : List.of(
                 "core_users(id CHAR(36) PRIMARY KEY,username VARCHAR(80),role VARCHAR(16),enabled BOOLEAN)",
-                "bundles(id BINARY(16) PRIMARY KEY,slug VARCHAR(180) UNIQUE,name VARCHAR(180),description TEXT,type VARCHAR(32),visibility VARCHAR(32),owner_id CHAR(36),star_count INT DEFAULT 0,app_count INT DEFAULT 0,updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,version BIGINT DEFAULT 0)",
+                "bundles(id BINARY(16) PRIMARY KEY,slug VARCHAR(180) UNIQUE,name VARCHAR(180),description TEXT,type VARCHAR(32),visibility VARCHAR(32),owner_id CHAR(36),star_count INT DEFAULT 0,app_count INT DEFAULT 0,created_at DATETIME,updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,version BIGINT DEFAULT 0)",
                 "bundle_stars(id BINARY(16) PRIMARY KEY,bundle_id BINARY(16),user_key VARCHAR(180),created_at DATETIME,UNIQUE(bundle_id,user_key),FOREIGN KEY(bundle_id) REFERENCES bundles(id) ON DELETE CASCADE)",
                 "bundle_tags(bundle_id BINARY(16),tag VARCHAR(120),normalized_tag VARCHAR(120))",
                 "download_job_receipts(job_id CHAR(36) PRIMARY KEY,saved_bytes BIGINT)",
@@ -96,6 +96,46 @@ class BundleCatalogMySqlTest {
         assertThat(activity.states(List.of(id.toString()), owner).get(id.toString()).starred()).isTrue();
         jdbc.update("UPDATE core_users SET enabled=FALSE WHERE id=?", owner.toString());
         assertThatThrownBy(() -> tx.execute(status -> activity.setStar(id.toString(), owner, true))).isInstanceOf(UnauthorizedException.class);
+    }
+
+    @Test void onlyBundleIdsResolveEvenWhenAnotherSlugLooksLikeAUuid() {
+        UUID owner = user("USER");
+        UUID id = bundle("Original", "user", "public", owner);
+        UUID other = bundle("Otro", "user", "public", owner);
+        jdbc.update("UPDATE bundles SET slug='tools' WHERE id=?", UuidBytes.fromUuid(id));
+        jdbc.update("UPDATE bundles SET slug=? WHERE id=?", id.toString(), UuidBytes.fromUuid(other));
+        CatalogRepository catalog = mock(CatalogRepository.class);
+        var read = new BundleReadRepository(jdbc, catalog);
+        var write = new BundleWriteRepository(jdbc, catalog, read);
+        var own = new UserBundleRepository(jdbc, catalog, new BundleRepository(read, write));
+
+        assertThat(read.details(id.toString(), null, false).name()).isEqualTo("Original");
+        assertThatThrownBy(() -> read.details("tools", null, false)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> read.appIdsForDownload("tools", null, false)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> own.details(owner, "tools")).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> activity.setStar("tools", owner, true)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> write.delete("tools")).isInstanceOf(NotFoundException.class);
+        write.delete(id.toString());
+        assertThatThrownBy(() -> read.details(id.toString(), null, false)).isInstanceOf(NotFoundException.class);
+        assertThat(read.details(other.toString(), null, false).name()).isEqualTo("Otro");
+    }
+
+    @Test void administrativeWritesKeepTheSameIdAcrossNameAndSlugChanges() {
+        CatalogRepository catalog = mock(CatalogRepository.class);
+        var read = new BundleReadRepository(jdbc, catalog);
+        var write = new BundleWriteRepository(jdbc, catalog, read);
+        var created = write.create(new BundleDtos.UpsertBundleRequest("Tools", null, "tools",
+                "official", "official", List.of(), List.of()), user("ADMIN"));
+        var rename = new BundleDtos.UpsertBundleRequest("Utilidades", null, "utilidades",
+                "official", "official", List.of(), List.of());
+
+        assertThatThrownBy(() -> write.update("tools", rename)).isInstanceOf(NotFoundException.class);
+        assertThat(write.update(created.id(), rename).id()).isEqualTo(created.id());
+        assertThat(read.details(created.id(), null, false).name()).isEqualTo("Utilidades");
+        assertThatThrownBy(() -> read.details("utilidades", null, false)).isInstanceOf(NotFoundException.class);
+        write.delete(created.id());
+        assertThatThrownBy(() -> write.update(created.id(), rename)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> write.delete(created.id())).isInstanceOf(NotFoundException.class);
     }
 
     @Test void onlyAdministratorsSeeTheInactiveAssociationsThatEditingWouldRemove() {

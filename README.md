@@ -140,6 +140,8 @@ Las operaciones `POST`, `PUT`, `PATCH` y `DELETE` de esta sección requieren ade
 
 El contrato para herramientas de IA está versionado en [`shared/contracts/openapi/batch-downloader-ai-api.json`](shared/contracts/openapi/batch-downloader-ai-api.json) y se sirve en `/openapi.json`. Incluye exclusivamente siete consultas `GET` sin sesión: búsqueda, filtros, estadísticas y detalle de aplicaciones; listado, filtros y detalle de bundles públicos u oficiales.
 
+Los enlaces de bundles y el campo `bundleId` de la API requieren el UUID del bundle. Los enlaces antiguos con `slug` devuelven 404.
+
 <details>
 <summary><strong>API pública y de usuario</strong></summary>
 

@@ -388,9 +388,20 @@ export async function run() {
       'mysql', 'rabbitmq', 'minio', 'scraper-api', 'core-api', 'translation-service', 'webapp'],
     { timeoutMs: 20 * 60 * 1000 });
     await waitForHttp(`${baseUrl}/healthz`);
-    const customization = await fetch(`${baseUrl}/bundles/example/customize`);
+    const bundleId = randomUUID();
+    executeMySql(`INSERT INTO bundles (id, slug, name, type, visibility, created_at, updated_at)
+      VALUES (UUID_TO_BIN('${bundleId}'), 'example', 'Example', 'official', 'official', NOW(), NOW())`);
+    for (const prefix of ['/bundles/', '/api/v1/bundles/']) {
+      const current = await fetch(`${baseUrl}${prefix}${bundleId}`, { redirect: 'manual' });
+      assert.equal(current.status, 200);
+      const old = await fetch(`${baseUrl}${prefix}example`, { redirect: 'manual' });
+      assert.equal(old.status, 404);
+    }
+    const customization = await fetch(`${baseUrl}/bundles/${bundleId}/customize?os=windows`);
     assert.equal(customization.status, 200, 'Direct bundle customization route must serve the app shell');
     assert.match(customization.headers.get('x-robots-tag') ?? '', /noindex/);
+    const legacy = await fetch(`${baseUrl}/bundles/example/customize?os=windows`, { redirect: 'manual' });
+    assert.equal(legacy.status, 404, 'Legacy bundle slugs must not open the editor');
 
 
     const seeded = seedSelectableApplication();

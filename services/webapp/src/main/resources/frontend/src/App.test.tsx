@@ -42,7 +42,7 @@ const catalogApp: CatalogApp = {
 };
 
 const officialBundle: BundleSummary = {
-  id: 'bundle-1',
+  id: '1490df57-d295-4cc9-a1c2-93e9460b56ed',
   slug: 'launchers',
   name: 'Launchers',
   description: 'Launchers de videojuegos',
@@ -986,25 +986,39 @@ describe('home loading', () => {
     fireEvent.click(screen.getByRole('link', { name: /Launchers/ }));
     const customize = await screen.findByRole('link', { name: 'Personalizar selección' });
     expect(linux()).toHaveAttribute('aria-pressed', 'true');
+    expect(customize).toHaveAttribute('href', `/bundles/${bundle.id}/customize?os=linux`);
     fireEvent.click(customize);
     await screen.findByRole('button', { name: 'Quitar Aplicación reciente' });
     expect(linux()).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it.each(['/bundles/launchers', '/bundles/launchers/customize?os=windows', '/bundles/1-2-3-4-5'])(
+    'rechaza el enlace sin UUID %s antes de solicitar el bundle', async (path) => {
+      const fetchBundle = vi.spyOn(bundlesApi, 'fetchBundle').mockResolvedValue({ ...officialBundle, apps: [catalogApp] });
+      render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+      expect(await screen.findByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument();
+      expect(fetchBundle).not.toHaveBeenCalled();
+    },
+  );
+
   it('muestra el selector de SO del bundle en su detalle', async () => {
+    vi.mocked(accountApi.me).mockResolvedValue({ id: 'owner', username: 'owner', email: 'owner@example.com',
+      role: 'USER', emailVerified: true, createdAt: '' });
     vi.spyOn(bundlesApi, 'fetchBundle').mockResolvedValue({
       ...officialBundle,
       apps: [catalogApp],
     } satisfies BundleDetails);
 
     render(
-      <MemoryRouter initialEntries={['/bundles/launchers']}>
+      <MemoryRouter initialEntries={[`/bundles/${officialBundle.id}`]}>
         <App />
       </MemoryRouter>,
     );
 
     expect(await screen.findByRole('button', { name: 'Windows: 1 aplicación disponible' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('button', { name: 'Linux' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Clonar en mi cuenta' }))
+      .toHaveAttribute('href', `/bundles/${officialBundle.id}/customize?clone=1&os=windows`);
   });
 
   it('elige un instalador en la misma página y lo incluye en la descarga global', async () => {
@@ -1047,7 +1061,7 @@ describe('home loading', () => {
       createdAt: '2026-07-16T09:00:00Z', expiresAt: '2026-07-17T09:00:00Z',
     });
 
-    const { container } = render(<MemoryRouter initialEntries={['/bundles/launchers']}><App /></MemoryRouter>);
+    const { container } = render(<MemoryRouter initialEntries={[`/bundles/${officialBundle.id}`]}><App /></MemoryRouter>);
 
     expect(await screen.findByRole('button', { name: 'Windows: 1 aplicación disponible' }))
       .toHaveAttribute('aria-pressed', 'true');
@@ -1085,7 +1099,7 @@ describe('home loading', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Descargar bundle (1)' }));
 
     await waitFor(() => expect(createJob).toHaveBeenCalledWith({
-      bundleId: 'bundle-1', operatingSystems: ['windows'],
+      bundleId: officialBundle.id, operatingSystems: ['windows'],
       sourceSelections: { 'app-1': 'source-2' },
     }));
     expect(screen.getByRole('region', { name: 'Trabajos de descarga' })).toBeInTheDocument();

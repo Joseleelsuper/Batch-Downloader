@@ -17,7 +17,7 @@ import {
   UserCircle,
 } from 'lucide-react';
 import { useState, type JSX } from 'react';
-import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { DownloadJobsProvider } from './downloads/DownloadJobsContext';
 import { GlobalDownloadJobOverlay } from './downloads/GlobalDownloadJobOverlay';
 import { AuthProvider, useAuth } from './auth/AuthContext';
@@ -98,8 +98,8 @@ function AppRoutes() {
           <Route path="catalog/app/:appId" element={<CatalogEntry />} />
           <Route path="catalog/tags" element={<FacetDirectoryPage kind="tags" />} />
           <Route path="catalog/editors" element={<FacetDirectoryPage kind="publishers" />} />
-          <Route path="bundles/:slug" element={<BundleDetailPage />} />
-          <Route path="bundles/:slug/customize" element={<BundleDraftPage />} />
+          <Route path="bundles/:id" element={<BundleRoute><BundleDetailPage /></BundleRoute>} />
+          <Route path="bundles/:id/customize" element={<BundleRoute><BundleDraftPage /></BundleRoute>} />
           <Route path="login" element={<UserLoginPage />} />
           <Route path="error" element={<PublicErrorPage />} />
           <Route path="terms" element={<LegalPage kind="terms" />} />
@@ -117,7 +117,7 @@ function AppRoutes() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="dashboard/bundles" element={<AccountBundlesPage />} />
           <Route path="dashboard/bundles/new" element={<BundleEditorPage />} />
-          <Route path="dashboard/bundles/:id/edit" element={<BundleEditorPage />} />
+          <Route path="dashboard/bundles/:id/edit" element={<BundleRoute><BundleEditorPage /></BundleRoute>} />
           <Route path="dashboard/software-requests" element={<SoftwareRequestsPage />} />
           <Route path="profile" element={<ProfilePage />} />
         </Route>
@@ -302,6 +302,12 @@ function LegalPage({ kind }: { kind: 'terms' | 'privacy' }) {
       </div>
     </main>
   );
+}
+
+function BundleRoute({ children }: { children: JSX.Element }) {
+  const { id } = useParams();
+  return id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+    ? children : <NotFoundPage />;
 }
 
 function NotFoundPage() {

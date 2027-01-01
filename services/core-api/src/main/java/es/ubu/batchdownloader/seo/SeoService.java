@@ -3,6 +3,7 @@ package es.ubu.batchdownloader.seo;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import es.ubu.batchdownloader.bundle.BundleValues;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -77,8 +79,8 @@ public class SeoService {
             return repository.app(path.substring(APP_PREFIX.length()))
                     .map(app -> application(app, requestedPath)).orElseGet(this::notFound);
         }
-        if (path.startsWith(BUNDLE_PREFIX) && oneSegment(path, BUNDLE_PREFIX)) {
-            return repository.bundle(path.substring(BUNDLE_PREFIX.length()))
+        if (path.startsWith(BUNDLE_PREFIX)) {
+            return bundleIdentifier(requestedPath).flatMap(repository::bundle)
                     .map(bundle -> page(BUNDLE_PREFIX + bundle.id(), bundle.name(),
                             fallback(bundle.description(), "Explora las aplicaciones del bundle " + bundle.name() + " y descarga sus instaladores juntos."),
                             INDEX, "CollectionPage", null))
@@ -193,10 +195,10 @@ public class SeoService {
         }
     }
 
-    static Optional<String> bundleIdentifier(String requestedPath) {
+    static Optional<UUID> bundleIdentifier(String requestedPath) {
         String path = path(requestedPath);
         return path.startsWith(BUNDLE_PREFIX) && oneSegment(path, BUNDLE_PREFIX)
-                ? Optional.of(path.substring(BUNDLE_PREFIX.length())) : Optional.empty();
+                ? BundleValues.parseId(path.substring(BUNDLE_PREFIX.length())) : Optional.empty();
     }
 
     private static boolean oneSegment(String path, String prefix) {

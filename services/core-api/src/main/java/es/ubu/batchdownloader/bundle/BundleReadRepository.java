@@ -111,10 +111,10 @@ public class BundleReadRepository {
     }
 
     /**
-     * Carga el detalle por UUID o slug y aplica la misma regla de visibilidad utilizada al
+     * Carga el detalle por UUID y aplica la misma regla de visibilidad utilizada al
      * descargar.
      *
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @param viewerId UUID de quien consulta, o null para visitantes anónimos.
      * @param administrator Permite al administrador consultar bundles de cualquier visibilidad.
      * @return detalle accesible.
@@ -125,7 +125,7 @@ public class BundleReadRepository {
         BundleRecord bundle = findBundle(publicId);
         if (!BundleAccessPolicy.isVisible(
                 bundle.details().visibility(), bundle.ownerId(), viewerId, administrator)) {
-            // No revela si existe un identificador o slug privado.
+            // No revela si existe un bundle privado.
             throw new NotFoundException("bundle_not_found", "El bundle no existe.");
         }
         if (!administrator) return bundle.details();
@@ -141,9 +141,9 @@ public class BundleReadRepository {
      * Carga un detalle sin comprobar identidad; solo debe usarse desde una operación que ya
      * autorizó el recurso.
      *
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @return detalle del bundle existente.
-     * @throws es.ubu.batchdownloader.common.NotFoundException si no existe el UUID o slug.
+     * @throws es.ubu.batchdownloader.common.NotFoundException si no existe el UUID.
      */
     public BundleDetails detailsInternal(String publicId) {
         return findBundle(publicId).details();
@@ -153,7 +153,7 @@ public class BundleReadRepository {
      * Consulta solo acceso e identidades de aplicaciones activas y conserva su orden; materializa
      * como máximo 101 para detectar exceso.
      *
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @param viewerId UUID de quien consulta, o null para visitantes anónimos.
      * @param administrator Permite al administrador consultar bundles de cualquier visibilidad.
      * @return hasta cien UUID de aplicaciones.
@@ -194,25 +194,22 @@ public class BundleReadRepository {
      * Carga únicamente UUID, visibilidad y propietario para autorizar una descarga sin enriquecer
      * tarjetas.
      *
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @return datos mínimos de acceso.
-     * @throws es.ubu.batchdownloader.common.NotFoundException si el UUID o slug no existe.
+     * @throws es.ubu.batchdownloader.common.NotFoundException si el UUID no existe.
      */
     private BundleAccess findBundleAccess(String publicId) {
         List<BundleAccess> bundles = jdbc.query(
                 """
                 SELECT id, visibility, owner_id
                 FROM bundles
-                WHERE (? IS NOT NULL AND id = ?) OR slug = ?
-                LIMIT 1
+                WHERE id = ?
                 """,
                 (rs, rowNum) -> new BundleAccess(
                         UuidBytes.toUuid(rs.getBytes("id")),
                         rs.getString("visibility"),
                         nullableUuid(rs, "owner_id")),
-                BundleValues.uuidBytesOrNull(publicId),
-                BundleValues.uuidBytesOrNull(publicId),
-                publicId);
+                UuidBytes.fromUuid(BundleValues.requireId(publicId)));
         if (bundles.isEmpty()) {
             throw new NotFoundException("bundle_not_found", "El bundle no existe.");
         }
@@ -222,23 +219,20 @@ public class BundleReadRepository {
     /**
      * Carga el detalle y la identidad propietaria para aplicar después la política de visibilidad.
      *
-     * @param publicId UUID textual o slug del bundle solicitado.
+     * @param publicId UUID textual del bundle solicitado.
      * @return detalle acompañado de su propietario.
-     * @throws es.ubu.batchdownloader.common.NotFoundException si no se encuentra UUID ni slug.
+     * @throws es.ubu.batchdownloader.common.NotFoundException si no se encuentra el UUID.
      */
     private BundleRecord findBundle(String publicId) {
         List<BundleRecord> bundles = jdbc.query(
                 """
                 SELECT * FROM bundles
-                WHERE (? IS NOT NULL AND id = ?) OR slug = ?
-                LIMIT 1
+                WHERE id = ?
                 """,
                 (rs, rowNum) -> new BundleRecord(
                         detailsFromRow(rs),
                         nullableUuid(rs, "owner_id")),
-                BundleValues.uuidBytesOrNull(publicId),
-                BundleValues.uuidBytesOrNull(publicId),
-                publicId);
+                UuidBytes.fromUuid(BundleValues.requireId(publicId)));
         if (bundles.isEmpty()) {
             throw new NotFoundException("bundle_not_found", "El bundle no existe.");
         }
@@ -414,8 +408,7 @@ public class BundleReadRepository {
      * Carga UUID de aplicaciones activas en el orden del bundle y enriquece la selección mediante
      * una consulta de catálogo por lote.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @param limit Máximo de aplicaciones de muestra; cero o negativo carga todas las activas.
      * @return aplicaciones proyectadas, omitiendo las que dejaron de estar disponibles.
      */
@@ -444,8 +437,7 @@ public class BundleReadRepository {
     /**
      * Consulta las etiquetas del bundle ordenadas por su texto.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @return lista de etiquetas visibles.
      */
     private List<String> tags(UUID bundleId) {
@@ -458,8 +450,7 @@ public class BundleReadRepository {
     /**
      * Proyecta las plataformas con al menos un instalador seleccionable del bundle.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @return plataformas en orden windows, linux, macos.
      */
     List<String> availableOperatingSystems(UUID bundleId) {
@@ -472,8 +463,7 @@ public class BundleReadRepository {
      * Agrupa instaladores seleccionables por plataforma, sin excluirlos solo por antigüedad, y
      * enriquece seis muestras por plataforma en un lote.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @return recuentos y muestras por plataforma.
      */
     private List<PlatformAvailability> platformAvailability(UUID bundleId) {
@@ -518,8 +508,7 @@ public class BundleReadRepository {
     /**
      * Cuenta elementos del bundle cuya aplicación continúa activa en el catálogo.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @return número de aplicaciones activas o cero si no hay resultado.
      */
     private int activeAppCount(UUID bundleId) {
@@ -566,7 +555,7 @@ public class BundleReadRepository {
      * Conserva metadatos de una fila antes de enriquecer la página con etiquetas y aplicaciones.
      *
      * @param id UUID estable del bundle.
-     * @param slug Identificador legible del bundle dentro de las rutas públicas.
+     * @param slug Alias legible del bundle, independiente de su UUID.
      * @param name Nombre visible del conjunto de aplicaciones.
      * @param description Descripción opcional de la finalidad del bundle.
      * @param creatorUsername Nombre público de la cuenta propietaria si está asociada.

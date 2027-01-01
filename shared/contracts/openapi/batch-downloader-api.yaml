@@ -629,6 +629,7 @@ paths:
       required: true
       schema:
         type: string
+        format: uuid
     get:
       operationId: getOwnBundle
       summary: Consultar un bundle editable propio
@@ -1656,6 +1657,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
       - $ref: '#/components/parameters/CsrfToken'
       responses:
         '200':
@@ -1681,6 +1683,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
       - $ref: '#/components/parameters/CsrfToken'
       responses:
         '200':
@@ -1783,6 +1786,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
       responses:
         '200':
           description: Detalle completo del bundle.
@@ -3207,6 +3211,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
       - $ref: '#/components/parameters/CsrfToken'
       x-required-roles:
       - ADMIN
@@ -3235,6 +3240,7 @@ paths:
         required: true
         schema:
           type: string
+          format: uuid
       - $ref: '#/components/parameters/CsrfToken'
       x-required-roles:
       - ADMIN
@@ -4370,7 +4376,7 @@ components:
             format: uuid
         bundleId:
           type: string
-          minLength: 1
+          format: uuid
         operatingSystems:
           type: array
           uniqueItems: true

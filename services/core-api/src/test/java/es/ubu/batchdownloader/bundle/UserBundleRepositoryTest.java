@@ -131,7 +131,7 @@ class UserBundleRepositoryTest {
         UserBundleRepository repository = new UserBundleRepository(
                 jdbc, mock(CatalogRepository.class), mock(BundleRepository.class));
 
-        assertThatThrownBy(() -> repository.details(UUID.randomUUID(), "someone-elses-bundle"))
+        assertThatThrownBy(() -> repository.details(UUID.randomUUID(), UUID.randomUUID().toString()))
                 .isInstanceOfSatisfying(NotFoundException.class,
                         exception -> assertThat(exception.code()).isEqualTo("bundle_not_found"));
     }

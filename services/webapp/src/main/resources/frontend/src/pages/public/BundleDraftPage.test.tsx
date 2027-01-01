@@ -21,14 +21,14 @@ const app: CatalogApp = {
 const other = { ...app, id: '00000000-0000-0000-0000-000000000002', name: 'Second' };
 const added = { ...app, id: '00000000-0000-0000-0000-000000000003', name: 'Third' };
 const bundle: BundleDetails = {
-  id: 'source-bundle', slug: 'tools', name: 'Tools', description: 'Source description', type: 'official',
+  id: '1490df57-d295-4cc9-a1c2-93e9460b56ed', slug: 'tools', name: 'Tools', description: 'Source description', type: 'official',
   visibility: 'official', starCount: 0, appCount: 2, tags: ['tools'], operatingSystems: ['windows'],
   platformAvailability: [], previewApps: [app, other], apps: [app, other], updatedAt: '',
 };
 
 function open(path: string) {
   const page = <MemoryRouter initialEntries={[path]}><Suspense fallback={null}><Routes>
-    <Route path="/bundles/:slug/customize" element={<BundleDraftPage />} />
+    <Route path="/bundles/:id/customize" element={<BundleDraftPage />} />
     <Route path="/dashboard/bundles/:id/edit" element={<p>Saved private copy</p>} />
   </Routes></Suspense></MemoryRouter>;
   return render(page);
@@ -46,7 +46,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 describe('editable bundle drafts', () => {
   it('personaliza y descarga anónimamente por IDs sin guardar ni modificar el bundle original', async () => {
-    open('/bundles/tools/customize');
+    open(`/bundles/${bundle.id}/customize`);
     fireEvent.click(await screen.findByRole('button', { name: 'Quitar First' }, { timeout: 5000 }));
     fireEvent.click(await screen.findByRole('button', { name: 'Añadir Third' }));
     fireEvent.click(screen.getByRole('button', { name: 'Descargar bundle (2)' }));
@@ -59,21 +59,22 @@ describe('editable bundle drafts', () => {
   it('mantiene las ediciones al cambiar el sistema y descarga para la plataforma elegida', async () => {
     vi.mocked(bundleApi.fetchBundle).mockResolvedValue({ ...bundle,
       apps: [{ ...app, operatingSystems: ['windows', 'linux'] }, other] });
-    open('/bundles/tools/customize?clone=1&os=unknown');
+    open(`/bundles/${bundle.id}/customize?clone=1&os=unknown`);
     fireEvent.click(await screen.findByRole('button', { name: 'Quitar Second' }));
     expect(screen.getByRole('button', { name: /Windows:/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: /Linux:/ }));
-    expect(screen.getByRole('link', { name: 'Tools' })).toHaveAttribute('href', '/bundles/tools?os=linux');
+    expect(screen.getByRole('link', { name: 'Tools' })).toHaveAttribute('href', `/bundles/${bundle.id}?os=linux`);
     fireEvent.click(screen.getByRole('button', { name: 'Descargar bundle (1)' }));
     expect(state.start).toHaveBeenCalledWith({ appIds: [app.id], operatingSystems: ['linux'] }, expect.any(String));
+    expect(bundleApi.fetchBundle).toHaveBeenCalledWith(bundle.id);
     expect(bundleApi.fetchBundle).toHaveBeenCalledTimes(1);
   });
 
   it('crea una copia privada independiente solo después de la confirmación del usuario', async () => {
     state.account = { id: 'owner', username: 'owner', email: 'owner@example.com', role: 'USER', emailVerified: true, createdAt: '' };
-    vi.mocked(accountApi.createOwnBundle).mockResolvedValue({ id: 'copy', slug: 'copia-de-tools', name: 'Copia de Tools',
+    vi.mocked(accountApi.createOwnBundle).mockResolvedValue({ id: '00000000-0000-0000-0000-000000000004', slug: 'copia-de-tools', name: 'Copia de Tools',
       visibility: 'private', appCount: 1, tags: ['tools'], apps: [other], updatedAt: '', version: 0 });
-    open('/bundles/tools/customize?clone=1');
+    open(`/bundles/${bundle.id}/customize?clone=1`);
     fireEvent.click(await screen.findByRole('button', { name: 'Quitar First' }, { timeout: 5000 }));
     expect(accountApi.createOwnBundle).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: t('bundle.draft.save') }));
@@ -85,7 +86,7 @@ describe('editable bundle drafts', () => {
 
   it('no ofrece clonación de un bundle privado ni guarda automáticamente una propuesta', async () => {
     vi.mocked(bundleApi.fetchBundle).mockResolvedValue({ ...bundle, visibility: 'private' });
-    open('/bundles/tools/customize?clone=1');
+    open(`/bundles/${bundle.id}/customize?clone=1`);
     expect(await screen.findByText(t('bundle.loadError'))).toBeInTheDocument();
     expect(accountApi.createOwnBundle).not.toHaveBeenCalled();
   });

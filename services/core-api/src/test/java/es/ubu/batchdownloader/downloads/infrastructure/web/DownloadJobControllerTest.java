@@ -51,8 +51,9 @@ class DownloadJobControllerTest {
     @Test
     void rejectsAnInstallerChoiceOutsideTheAccessibleBundle() {
         UUID appId = UUID.randomUUID();
-        when(bundles.appIdsForDownload("bundle-1", null, false)).thenReturn(List.of(appId));
-        var payload = new DownloadJobController.CreateDownloadJobRequest(null, "bundle-1",
+        String bundleId = UUID.randomUUID().toString();
+        when(bundles.appIdsForDownload(bundleId, null, false)).thenReturn(List.of(appId));
+        var payload = new DownloadJobController.CreateDownloadJobRequest(null, bundleId,
                 List.of("windows"), null, null, null,
                 Map.of(UUID.randomUUID(), UUID.randomUUID()));
 

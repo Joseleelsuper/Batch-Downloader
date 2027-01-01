@@ -121,10 +121,9 @@ public class BundleController {
     }
 
     /**
-     * Consulta un UUID o slug aplicando visibilidad pública, propiedad o acceso administrativo.
+     * Consulta un UUID aplicando visibilidad pública, propiedad o acceso administrativo.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @param authentication Autenticación de Spring; el control de rutas exige el rol
      *     correspondiente.
      * @return detalle accesible.
@@ -191,8 +190,7 @@ public class BundleController {
     /**
      * Guarda la edición administrativa y registra su actor y el UUID del bundle modificado.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @param request Datos validados del bundle y su selección; las escrituras personales incluyen
      *     control de versión.
      * @param authentication Autenticación de Spring; el control de rutas exige el rol
@@ -213,8 +211,7 @@ public class BundleController {
     /**
      * Elimina el bundle y registra bundle.delete; la ruta devuelve 204 al completarse.
      *
-     * @param bundleId UUID del bundle, o su UUID textual o slug cuando así lo exige la ruta
-     *     pública.
+     * @param bundleId UUID del bundle.
      * @param authentication Autenticación de Spring; el control de rutas exige el rol
      *     correspondiente.
      */

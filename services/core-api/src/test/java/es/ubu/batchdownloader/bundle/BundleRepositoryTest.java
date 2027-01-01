@@ -17,6 +17,7 @@ import es.ubu.batchdownloader.bundle.BundleDtos.UpsertBundleRequest;
 import es.ubu.batchdownloader.catalog.CatalogRepository;
 import es.ubu.batchdownloader.catalog.SemanticCandidateSet;
 import es.ubu.batchdownloader.catalog.SemanticSearchClient;
+import es.ubu.batchdownloader.common.NotFoundException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -188,7 +189,7 @@ class BundleRepositoryTest {
                 .query(anyString(), any(RowMapper.class), any(Object[].class));
         BundleRepository repository = repository(jdbc, mock(CatalogRepository.class));
 
-        assertThat(repository.appIdsForDownload("public-bundle", null, false)).isEmpty();
+        assertThat(repository.appIdsForDownload(bundleId.toString(), null, false)).isEmpty();
 
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
         verify(jdbc, atLeastOnce()).query(sql.capture(), any(RowMapper.class), any(Object[].class));
@@ -200,6 +201,17 @@ class BundleRepositoryTest {
                 .contains("SELECT item.software_app_id")
                 .contains("LIMIT 101")
                 .doesNotContain("SELECT *");
+    }
+
+    @Test
+    void rejectsSlugsAndShortUuidFormsBeforeQueryingBundles() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        BundleRepository repository = repository(jdbc, mock(CatalogRepository.class));
+        for (String invalid : List.of("launchers-de-videojuegos", "1-2-3-4-5")) {
+            assertThatThrownBy(() -> repository.details(invalid, null, false)).isInstanceOf(NotFoundException.class);
+            assertThatThrownBy(() -> repository.appIdsForDownload(invalid, null, false)).isInstanceOf(NotFoundException.class);
+        }
+        org.mockito.Mockito.verifyNoInteractions(jdbc);
     }
 
     private static BundleRepository repository(JdbcTemplate jdbc, CatalogRepository catalog) {
